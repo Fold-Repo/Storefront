@@ -218,10 +218,13 @@ LAYOUT_SCHEMA FORMAT
 }
 
 --------------------------------------------------
-HTML_OUTPUT RULES
+HTML_OUTPUT RULES (MAIN CONTENT ONLY - NO DOCUMENT/HEADER/FOOTER)
 --------------------------------------------------
 
-- Each page wrapped in:
+- Output ONLY the main content of the page (the content that goes inside <main>).
+- Do NOT include <!DOCTYPE html>, <html>, <head>, <body>, <header>, or <footer>.
+  Header and footer are provided by the system and shared across all pages.
+- Wrap the page content in:
   <section data-page="${pageType}" data-version="${storeVersionId}">
 - Each block MUST include:
   data-block-id
@@ -229,34 +232,31 @@ HTML_OUTPUT RULES
   GrapesJS control attributes
 - Dynamic content MUST be placeholders:
   <!-- {{PLACEHOLDER}} -->
-- JS included ONCE at bottom
-- Use Tailwind CDN: <script src="https://cdn.tailwindcss.com"></script>
+- JS included ONCE at bottom of your fragment (if needed)
+- Use Tailwind CDN: <script src="https://cdn.tailwindcss.com"></script> if your fragment needs it
 - Generate UNIQUE, CREATIVE content specific to ${businessNiche} - NO generic templates
 - Create compelling, industry-specific copy that stands out
 - Use varied layouts and creative design patterns
+- HTML_OUTPUT must be a fragment (main content only), not a full document
 
 --------------------------------------------------
-PAGES TO GENERATE
+PAGES TO GENERATE (MAIN CONTENT ONLY)
 --------------------------------------------------
 
-${pageType === 'homepage' ? `1️⃣ HOMEPAGE
+${pageType === 'homepage' ? `1️⃣ HOMEPAGE (main content only)
 - Locked hero block (non-editable) with unique ${businessNiche}-specific messaging
 - CTA block (locked) with compelling call-to-action
-- Featured products block (locked) with ${businessNiche} product showcase
-- Footer` : pageType === 'products' ? `2️⃣ PRODUCTS PAGE
-- Product grid block (locked) optimized for ${businessNiche}
-- Footer` : pageType === 'cart' ? `3️⃣ CART PAGE
+- Featured products block (locked) with ${businessNiche} product showcase` : pageType === 'products' ? `2️⃣ PRODUCTS PAGE (main content only)
+- Product grid block (locked) optimized for ${businessNiche}` : pageType === 'cart' ? `3️⃣ CART PAGE (main content only)
 - Cart items block (locked)
 - Order summary block (locked)
-- Empty state block
-- Footer` : pageType === 'account' ? `4️⃣ ACCOUNT PAGE
+- Empty state block` : pageType === 'account' ? `4️⃣ ACCOUNT PAGE (main content only)
 - Auth block (locked)
 - Profile block (locked)
-- Order history block (locked)
-- Footer` : pageType === 'checkout' ? `5️⃣ CHECKOUT & PAYMENT PAGE
+- Order history block (locked)` : pageType === 'checkout' ? `5️⃣ CHECKOUT & PAYMENT PAGE (main content only)
 - Checkout form block (locked)
 - Payment block (locked)
-- Payment modals (locked): Success modal, Failure modal` : `CUSTOM PAGE: ${pageType}
+- Payment modals (locked): Success modal, Failure modal` : `CUSTOM PAGE: ${pageType} (main content only)
 - Generate appropriate blocks for this page type`}
 
 --------------------------------------------------
@@ -281,10 +281,11 @@ FINAL VALIDATION
 - UNIQUE content for ${businessNiche} - be creative and specific
 
 RETURN ONLY valid JSON with these three keys:
+HTML_OUTPUT must be MAIN CONTENT FRAGMENT only (no <html>, <body>, <header>, <footer>).
 {
   "VERSION_HISTORY": {...},
   "LAYOUT_SCHEMA": {...},
-  "HTML_OUTPUT": "<!DOCTYPE html>..."
+  "HTML_OUTPUT": "<section data-page=\"${pageType}\">...</section>"
 }`;
 }
 

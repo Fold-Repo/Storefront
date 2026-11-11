@@ -74,8 +74,8 @@ const HomePage = () => {
       showSuccess("Generating your storefront pages... This may take a few minutes.");
       console.log('🚀 Starting storefront generation for:', data.companyName);
 
-      // Generate pages using AI service
-      const generatedPages = await generateCompleteSite({
+      // Generate pages using AI service (includes shared header/footer)
+      const { pages: generatedPages, sharedHeader, sharedFooter } = await generateCompleteSite({
         wizardData: {
           ideaScope: data.ideaScope,
           companyName: data.companyName,
@@ -98,7 +98,7 @@ const HomePage = () => {
 
       console.log('✅ Storefront generation completed. Pages generated:', Object.keys(generatedPages).length);
 
-      // Create GeneratedSite object
+      // Create GeneratedSite object (shared header/footer = edit once, reflect everywhere)
       const site: GeneratedSite = {
         userId: userId,
         userEmail: user.email,
@@ -112,6 +112,8 @@ const HomePage = () => {
           designFeel: "modern",
         },
         pages: generatedPages,
+        sharedHeader,
+        sharedFooter,
         status: "completed",
         generatedAt: new Date(),
         updatedAt: new Date(),

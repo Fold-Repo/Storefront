@@ -7,9 +7,11 @@
 
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { loadStorefrontPage, loadStorefrontConfig } from '@/services/storefront';
+import { loadStorefrontPage, loadStorefrontConfig, loadStorefrontSharedLayout } from '@/services/storefront';
 import { injectDynamicData } from '@/lib/dataInjector';
 import { getPageSettingByRoute, getPageContent, getPageSettingsByStorefront, PageSetting } from '@/services/pageSettings';
+import { API_BASE_URL, ENDPOINT } from '@/constants/api';
+import { getSharedFooterHtml } from '@/services/ai';
 
 interface StorefrontPageProps {
   params: {
@@ -65,11 +67,28 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
     });
   }
 
+  // Load shared layout early so we can use it for composition and for generic pages
+  const sharedLayout = await loadStorefrontSharedLayout(storefrontId);
+  const hasHeader = sharedLayout.header != null && String(sharedLayout.header).trim() !== '';
+  const hasFooter = sharedLayout.footer != null && String(sharedLayout.footer).trim() !== '';
+  // When using shared layout but footer is missing/empty, use default footer so the page always shows a footer
+  const layoutHeader = hasHeader ? sharedLayout.header! : null;
+  const layoutFooter = hasFooter
+    ? sharedLayout.footer!
+    : (hasHeader
+        ? getSharedFooterHtml({
+            companyName: config.companyName,
+            businessNiche: config.businessNiche,
+            description: config.companyName + ' store',
+          })
+        : null);
+  const useSharedLayoutWithDefaults = layoutHeader != null && layoutFooter != null;
+
   // Check if this is a custom page (testimonial, about, contact, etc.)
   const pageSetting = await getPageSettingByRoute(storefrontId, pagePath, true, config.userId);
 
   let pageType: string;
-  let pageData;
+  let pageData: { html: string; css: string; metadata?: { title: string; description: string } };
   let customPageContent: any = null;
 
   if (pageSetting) {
@@ -77,7 +96,7 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
     pageType = pageSetting.pageType;
 
     // Try to load custom page HTML, fallback to default page type
-    pageData = await loadStorefrontPage(storefrontId, pageType);
+    pageData = await loadStorefrontPage(storefrontId, pageType) as any;
 
     // If custom page HTML doesn't exist, try to load from default pages
     if (!pageData) {
@@ -85,16 +104,16 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
       const fallbackTypes = ['testimonial', 'about', 'contact'];
       for (const fallbackType of fallbackTypes) {
         if (pageType.includes(fallbackType)) {
-          pageData = await loadStorefrontPage(storefrontId, fallbackType);
+          pageData = await loadStorefrontPage(storefrontId, fallbackType) as any;
           if (pageData) break;
         }
       }
     }
 
-    // If still no page data, use a generic template
+    // If still no page data, use a generic template (body-only when using shared layout)
     if (!pageData) {
       pageData = {
-        html: generateGenericPageHTML(pageType, pageSetting),
+        html: generateGenericPageHTML(pageType, pageSetting, useSharedLayoutWithDefaults),
         css: '',
         metadata: {
           title: pageSetting.settings.metaTitle || pageType,
@@ -112,27 +131,34 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
   } else {
     // Standard page (homepage, products, cart, etc.)
     pageType = getPageTypeFromPath(pagePath);
-    pageData = await loadStorefrontPage(storefrontId, pageType);
-
-    if (!pageData) {
-      notFound();
-    }
+    const loaded = await loadStorefrontPage(storefrontId, pageType);
+    if (!loaded) notFound();
+    pageData = loaded;
   }
 
-  // Fetch dynamic data based on page type
+  // Fetch dynamic data based on page type (pass config so we can use businessId for backend API)
   const dynamicData = await fetchDynamicDataForPage(
     storefrontId,
     pageType,
     pagePath,
-    customPageContent
+    customPageContent,
+    config
   );
 
   // Inject dynamic data into HTML
   const finalData = { ...dynamicData };
   finalData.menu = generateMenuHTML(dynamicData.menu || [], config);
 
+  // Use shared header/footer when available; otherwise use full page HTML (legacy)
+  let htmlToInject: string;
+  if (useSharedLayoutWithDefaults && layoutHeader && layoutFooter) {
+    htmlToInject = layoutHeader + pageData.html + layoutFooter;
+  } else {
+    htmlToInject = pageData.html;
+  }
+
   const renderedHTML = injectDynamicData(
-    pageData.html,
+    htmlToInject,
     finalData,
     config
   );
@@ -189,11 +215,24 @@ function getPageTypeFromPath(path: string): string {
 }
 
 /**
- * Generate generic HTML for custom pages that don't have generated HTML
+ * Generate generic HTML for custom pages that don't have generated HTML.
+ * When useSharedLayout is true, returns only the main content fragment (no document/header/footer).
  */
-function generateGenericPageHTML(pageType: string, pageSetting: any): string {
+function generateGenericPageHTML(pageType: string, pageSetting: any, useSharedLayout?: boolean): string {
   const title = pageSetting.settings.metaTitle || pageType;
-  const description = pageSetting.settings.metaDescription || '';
+
+  const mainContent = `
+    <main>
+      <h1>${title}</h1>
+      <div class="page-content">
+        {{content}}
+      </div>
+    </main>
+  `;
+
+  if (useSharedLayout) {
+    return mainContent;
+  }
 
   return `
     <!DOCTYPE html>
@@ -202,18 +241,13 @@ function generateGenericPageHTML(pageType: string, pageSetting: any): string {
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>${title}</title>
-      <meta name="description" content="${description}">
+      <meta name="description" content="${pageSetting.settings.metaDescription || ''}">
     </head>
     <body>
       <header>
         <nav>{{menu}}</nav>
       </header>
-      <main>
-        <h1>${title}</h1>
-        <div class="page-content">
-          {{content}}
-        </div>
-      </main>
+      ${mainContent}
       <footer>
         {{footerLinks}}
       </footer>
@@ -224,22 +258,25 @@ function generateGenericPageHTML(pageType: string, pageSetting: any): string {
 
 /**
  * Fetch dynamic data for a specific page
+ * Uses backend product API when config.businessId (or config.userId) is available.
  */
 async function fetchDynamicDataForPage(
   storefrontId: string,
   pageType: string,
   pagePath: string,
-  customPageContent?: any
+  customPageContent?: any,
+  config?: { businessId?: string | number; userId?: string } | null
 ): Promise<Record<string, any>> {
   const data: Record<string, any> = {};
+  const businessId = config?.businessId ?? config?.userId;
 
   try {
-    // Fetch common data (menu, footer links)
+    // Fetch common data (menu, footer links, featured products)
     const [menu, footerLinks, siteSettings, featuredProducts] = await Promise.all([
       fetchMenu(storefrontId),
       fetchFooterLinks(storefrontId),
       fetchSiteSettings(storefrontId),
-      fetchFeaturedProducts(storefrontId),
+      fetchFeaturedProducts(storefrontId, businessId),
     ]);
 
     data.menu = menu;
@@ -269,31 +306,31 @@ async function fetchDynamicDataForPage(
       }
     }
 
-    // Fetch page-specific data
+    // Fetch page-specific data (products/categories from backend when businessId is set)
     switch (pageType) {
       case 'homepage':
-        data.categories = await fetchCategories(storefrontId, { limit: 6 });
+        data.categories = await fetchCategories(storefrontId, businessId, { limit: 6 });
         break;
 
       case 'products':
-        data.products = await fetchProducts(storefrontId, {});
-        data.categories = await fetchCategories(storefrontId);
+        data.products = await fetchProducts(storefrontId, businessId, {});
+        data.categories = await fetchCategories(storefrontId, businessId);
         break;
 
       case 'product-detail':
         const productSlug = pagePath.split('/').pop();
-        data.product = await fetchProductBySlug(storefrontId, productSlug || '');
-        data.relatedProducts = await fetchRelatedProducts(storefrontId, productSlug || '');
+        data.product = await fetchProductBySlug(storefrontId, businessId, productSlug || '');
+        data.relatedProducts = await fetchRelatedProducts(storefrontId, businessId, productSlug || '');
         break;
 
       case 'categories':
-        data.categories = await fetchCategories(storefrontId);
+        data.categories = await fetchCategories(storefrontId, businessId);
         break;
 
       case 'category-detail':
         const categorySlug = pagePath.split('/').pop();
-        data.category = await fetchCategoryBySlug(storefrontId, categorySlug || '');
-        data.products = await fetchProducts(storefrontId, { category: categorySlug });
+        data.category = await fetchCategoryBySlug(storefrontId, businessId, categorySlug || '');
+        data.products = await fetchProducts(storefrontId, businessId, { category: categorySlug });
         break;
 
       case 'testimonial':
@@ -494,87 +531,109 @@ async function fetchSiteSettings(storefrontId: string) {
   return {};
 }
 
-async function fetchFeaturedProducts(storefrontId: string) {
+/** Map backend product to storefront shape (id, name, price, image, description) */
+function mapProduct(p: any) {
+  const price = p.productPrice ?? p.price ?? p.product_price ?? 0;
+  return {
+    id: String(p.id ?? p.product_id),
+    name: p.name ?? p.product_name ?? p.title ?? '',
+    price: typeof price === 'number' ? price.toFixed(2) : String(price),
+    image: p.images?.[0]?.url ?? p.image ?? p.images ?? '',
+    description: p.description ?? p.note ?? ''
+  };
+}
+
+async function fetchFeaturedProducts(storefrontId: string, businessId?: string | number) {
+  if (businessId == null) return [];
   try {
-    const res = await fetch('https://fakestoreapi.com/products?limit=4');
-    const products = await res.json();
-    return products.map((p: any) => ({
-      id: p.id,
-      name: p.title,
-      price: p.price.toFixed(2),
-      image: p.image,
-      description: p.description
-    }));
+    const url = `${API_BASE_URL}${ENDPOINT.STOREFRONT.PRODUCTS(businessId)}&limit=4`;
+    const res = await fetch(url, { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const products = Array.isArray(json) ? json : json?.data ?? json?.products ?? [];
+    return products.slice(0, 4).map(mapProduct);
   } catch (error) {
-    console.error('Error fetching featured products:', error);
+    console.error('Error fetching featured products from backend:', error);
     return [];
   }
 }
 
-async function fetchCategories(storefrontId: string, options?: { limit?: number }) {
+async function fetchCategories(storefrontId: string, businessId?: string | number, options?: { limit?: number }) {
+  if (businessId == null) return [];
   try {
-    const res = await fetch('https://fakestoreapi.com/products/categories');
-    const categories = await res.json();
-    const mapped = categories.map((cat: string) => ({
-      id: cat,
-      name: cat.charAt(0).toUpperCase() + cat.slice(1),
-      slug: cat
+    const url = `${API_BASE_URL}${ENDPOINT.STOREFRONT.CATEGORIES(businessId)}`;
+    const res = await fetch(url, { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const categories = Array.isArray(json) ? json : json?.data ?? json?.categories ?? [];
+    const mapped = categories.map((c: any) => ({
+      id: String(c.id ?? c.category_id ?? c.slug ?? c.name),
+      name: c.name ?? (typeof c === 'string' ? c : ''),
+      slug: c.slug ?? c.name?.toLowerCase?.()?.replace(/\s+/g, '-') ?? String(c.id ?? c.category_id ?? '')
     }));
     return options?.limit ? mapped.slice(0, options.limit) : mapped;
   } catch (error) {
-    console.error('Error fetching categories:', error);
+    console.error('Error fetching categories from backend:', error);
     return [];
   }
 }
 
-async function fetchProducts(storefrontId: string, filters?: { category?: string }) {
+async function fetchProducts(storefrontId: string, businessId?: string | number, filters?: { category?: string }) {
+  if (businessId == null) return [];
   try {
-    const url = filters?.category
-      ? `https://fakestoreapi.com/products/category/${filters.category}`
-      : 'https://fakestoreapi.com/products';
-
-    const res = await fetch(url);
-    const products = await res.json();
-
-    return products.map((p: any) => ({
-      id: p.id,
-      name: p.title,
-      price: p.price.toFixed(2),
-      image: p.image,
-      description: p.description
-    }));
+    let url = `${API_BASE_URL}${ENDPOINT.STOREFRONT.PRODUCTS(businessId)}`;
+    if (filters?.category) url += `&category=${encodeURIComponent(filters.category)}`;
+    const res = await fetch(url, { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const products = Array.isArray(json) ? json : json?.data ?? json?.products ?? [];
+    return products.map(mapProduct);
   } catch (error) {
-    console.error('Error fetching products:', error);
+    console.error('Error fetching products from backend:', error);
     return [];
   }
 }
 
-async function fetchProductBySlug(storefrontId: string, slug: string) {
+async function fetchProductBySlug(storefrontId: string, businessId?: string | number, slug?: string) {
+  if (businessId == null || !slug) return null;
   try {
-    // FakeStoreAPI uses numeric IDs, but we can treat the slug as an ID for testing
-    const id = slug.match(/^\d+$/) ? slug : '1';
-    const res = await fetch(`https://fakestoreapi.com/products/${id}`);
+    // Backend may use id or slug; try by id if slug is numeric
+    const id = slug.match(/^\d+$/) ? slug : slug;
+    const url = `${API_BASE_URL}${ENDPOINT.STOREFRONT.PRODUCT_BY_ID(businessId, id)}`;
+    const res = await fetch(url, { next: { revalidate: 60 } });
+    if (!res.ok) return null;
     const p = await res.json();
-
-    return {
-      id: p.id,
-      name: p.title,
-      price: p.price.toFixed(2),
-      image: p.image,
-      description: p.description
-    };
+    const product = p?.data ?? p;
+    if (!product) return null;
+    return mapProduct(product);
   } catch (error) {
-    console.error('Error fetching product:', error);
+    console.error('Error fetching product from backend:', error);
     return null;
   }
 }
 
-async function fetchRelatedProducts(storefrontId: string, productSlug: string) {
-  // TODO: Implement API call to fetch related products
-  return [];
+async function fetchRelatedProducts(storefrontId: string, businessId?: string | number, _productSlug?: string) {
+  if (businessId == null) return [];
+  try {
+    const url = `${API_BASE_URL}${ENDPOINT.STOREFRONT.PRODUCTS(businessId)}&limit=4`;
+    const res = await fetch(url, { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const products = Array.isArray(json) ? json : json?.data ?? json?.products ?? [];
+    return products.slice(0, 4).map(mapProduct);
+  } catch (error) {
+    console.error('Error fetching related products from backend:', error);
+    return [];
+  }
 }
 
-async function fetchCategoryBySlug(storefrontId: string, slug: string) {
-  // TODO: Implement API call to fetch category by slug
-  return null;
+async function fetchCategoryBySlug(storefrontId: string, businessId?: string | number, slug?: string) {
+  if (businessId == null || !slug) return null;
+  try {
+    const categories = await fetchCategories(storefrontId, businessId);
+    return categories.find((c: any) => c.slug === slug || c.id === slug) ?? null;
+  } catch (error) {
+    console.error('Error fetching category by slug:', error);
+    return null;
+  }
 }

@@ -7,7 +7,7 @@
 
 import {
   getDummyMenuHTML,
-  getDummyFooterHTML,
+  getDummyFooterLinksHTML,
   getDummyCategoriesHTML,
   getDummyProductsHTML,
   getDummyFeaturedProductsHTML,
@@ -72,10 +72,10 @@ export function injectDynamicData(
     injected = injectMenu(injected, data.menu);
   }
 
-  // Inject footer links (use dummy in preview mode)
+  // Inject footer links (use dummy links fragment so {{footerLinks}} inside shared footer is replaced correctly)
   if (previewMode || !data.footerLinks || data.footerLinks.length === 0) {
-    const dummyFooter = getDummyFooterHTML(config.companyName);
-    injected = injected.replace(/\{\{\s*footerLinks\s*\}\}/g, dummyFooter);
+    const dummyFooterLinks = getDummyFooterLinksHTML();
+    injected = injected.replace(/\{\{\s*footerLinks\s*\}\}/g, dummyFooterLinks);
   } else if (data.footerLinks) {
     injected = injectFooterLinks(injected, data.footerLinks);
   }

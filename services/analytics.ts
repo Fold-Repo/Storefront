@@ -43,8 +43,14 @@ export const getAnalytics = async (
 
     return response.data;
   } catch (error: any) {
-    // If API endpoint doesn't exist yet (404), return empty data
-    if (error.response?.status === 404) {
+    // Handle 404 - API endpoint doesn't exist yet
+    // Check both original axios error format and transformed error from apiClient interceptor
+    const is404 = error.response?.status === 404 ||
+      error.message?.includes('not found') ||
+      error.message?.includes('Endpoint not found') ||
+      error.message?.includes('404');
+
+    if (is404) {
       console.warn("Analytics API endpoint not implemented yet. Returning empty data.");
       return {
         sales: [],

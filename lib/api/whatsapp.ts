@@ -61,6 +61,30 @@ export const deleteWhatsAppNumber = async (
   return response.data;
 };
 
+/**
+ * Exchange Facebook OAuth token code for permanent access token and connect number
+ * This is used with the Meta Embedded Signup flow
+ * Calls the local Next.js API route which handles the Meta API token exchange
+ */
+export interface ExchangeTokenInput {
+  token_code: string;
+  waba_id: string;
+  phone_number_id: string;
+}
+
+export const exchangeFacebookToken = async (
+  businessId: number,
+  data: ExchangeTokenInput
+): Promise<ApiResponse<WhatsAppNumber>> => {
+  // Call local Next.js API route for token exchange
+  // This route handles the Meta Graph API calls server-side
+  const response = await apiClient.post('/api/whatsapp/exchange-token', {
+    ...data,
+    business_id: businessId,
+  });
+  return response.data;
+};
+
 // Settings
 export const getWhatsAppSettings = async (businessId: number): Promise<ApiResponse<WhatsAppSettings>> => {
   const response = await apiClient.get(ENDPOINT.WHATSAPP.SETTINGS.GET(businessId));

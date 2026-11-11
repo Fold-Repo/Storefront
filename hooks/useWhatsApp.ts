@@ -5,6 +5,7 @@ import {
   connectWhatsAppNumber,
   updateNumberToken,
   deleteWhatsAppNumber,
+  exchangeFacebookToken,
   getWhatsAppSettings,
   updateWhatsAppSettings,
   getWhatsAppSessions,
@@ -19,6 +20,7 @@ import {
   createCampaign,
   runCampaign,
 } from "@/lib/api/whatsapp";
+import type { ExchangeTokenInput } from "@/lib/api/whatsapp";
 import type {
   ConnectNumberInput,
   UpdateSettingsInput,
@@ -79,6 +81,20 @@ export function useDeleteNumber(businessId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteWhatsAppNumber(businessId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["whatsapp", "numbers", businessId] });
+      queryClient.invalidateQueries({ queryKey: ["whatsapp", "overview", businessId] });
+    },
+  });
+}
+
+/**
+ * Hook for exchanging Facebook OAuth token via Meta Embedded Signup
+ */
+export function useExchangeFacebookToken(businessId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: ExchangeTokenInput) => exchangeFacebookToken(businessId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "numbers", businessId] });
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "overview", businessId] });

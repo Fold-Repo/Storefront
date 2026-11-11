@@ -544,8 +544,8 @@ export const DashboardPage = () => {
 
               showSuccess("Generating your storefront pages...");
 
-              // Generate pages using AI service
-              const generatedPages = await generateCompleteSite({
+              // Generate pages using AI service (includes shared header/footer)
+              const { pages: generatedPages, sharedHeader, sharedFooter } = await generateCompleteSite({
                 wizardData: {
                   ideaScope: data.ideaScope,
                   companyName: data.companyName,
@@ -566,7 +566,7 @@ export const DashboardPage = () => {
                 userId: userId,
               });
 
-              // Create GeneratedSite object
+              // Create GeneratedSite object (shared header/footer = edit once, reflect everywhere)
               const site: GeneratedSite = {
                 userId: userId,
                 userEmail: user.email,
@@ -580,6 +580,8 @@ export const DashboardPage = () => {
                 },
                 layout: data.layout,
                 pages: generatedPages,
+                sharedHeader,
+                sharedFooter,
                 status: "completed",
                 generatedAt: new Date(),
                 updatedAt: new Date(),

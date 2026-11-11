@@ -29,6 +29,13 @@ export const ENDPOINT = {
         BASE: '/stores',
     },
 
+    /** Storefront: fetch products/categories by business id (for public storefront pages) */
+    STOREFRONT: {
+        PRODUCTS: (businessId: string | number) => `/products?business_id=${businessId}`,
+        PRODUCT_BY_ID: (businessId: string | number, id: string | number) => `/products/${id}?business_id=${businessId}`,
+        CATEGORIES: (businessId: string | number) => `/categories?business_id=${businessId}`,
+    },
+
     UPLOADS: {
         MULTIPLE: '/uploads/mulitple',
         DELETE: '/uploads/delete',
@@ -58,6 +65,7 @@ export const ENDPOINT = {
         NUMBERS: {
             LIST: (businessId: string | number) => `/whatsapp/business/${businessId}/numbers`,
             CONNECT: (businessId: string | number) => `/whatsapp/business/${businessId}/numbers/connect`,
+            EXCHANGE_TOKEN: (businessId: string | number) => `/whatsapp/business/${businessId}/numbers/exchange-token`,
             UPDATE_TOKEN: (businessId: string | number, id: number) => `/whatsapp/business/${businessId}/numbers/${id}/token`,
             DELETE: (businessId: string | number, id: number) => `/whatsapp/business/${businessId}/numbers/${id}`,
         },
