@@ -172,6 +172,8 @@ Catalog management in the builder (no migration):
 - [x] Store catalog fetches carry the store cache tag, so saving a product or category clears the live store cache and the change shows on the next page view.
 - Not done: brands and units, per-store stock (online orders use `quantity_limit` / variant `product_quantity`), variant images, products with two option types at once (the POS stores one option per variant).
 
+Backend performance and fixes: see `backend/moss/docs/API_PERFORMANCE_PLAN.md` (P0: variant stock is never decremented on sale; unit cast crash; then auth-context caching, request logging, cron jobs running in every PM2 worker, query rewrites and indexes).
+
 Deploy notes (slice 2): run `20261207150000_add_storefront_order_payments`; in Stripe add a **Connect** webhook endpoint for `/api/v1/webhooks/storefront/stripe` and set `STOREFRONT_STRIPE_WEBHOOK_SECRET`; set `STOREFRONT_ROOT_DOMAINS` to the stores' root domain(s). Never set `STOREFRONT_DEV_PAYMENTS` in production.
 
 ### Phase 3 — Customers & ops (2 weeks)
