@@ -5,7 +5,21 @@
 
 import { isAxiosError } from "axios";
 import apiClient from "@/lib/apiClient";
-import type { BuilderPageRecord, Navigation, PageDocument, PageVersion, StorefrontSummary, ThemeSettings } from "./types";
+import type {
+  BuilderPageRecord,
+  DeliveryMethod,
+  DiscountCode,
+  MerchantOrder,
+  Navigation,
+  OrderStatus,
+  PageDocument,
+  PageVersion,
+  StorefrontSummary,
+  TaxSettings,
+  ThemeSettings,
+} from "./types";
+
+export type DiscountInput = Partial<Omit<DiscountCode, "id" | "usedCount">>;
 
 type Envelope<T> = { data: T };
 
@@ -74,6 +88,56 @@ export const merchantApi = {
   /** Saves the header and footer menus; they are live at once. */
   async saveNavigation(storefrontId: number, navigation: Navigation) {
     return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, { navigation })).data.data;
+  },
+
+  async getStorefront(storefrontId: number) {
+    const list = await merchantApi.listStorefronts();
+    return list.find(s => s.id === storefrontId) ?? null;
+  },
+
+  // ---------- Checkout settings ----------
+
+  async saveCheckoutSettings(storefrontId: number, input: { deliveryMethods?: DeliveryMethod[]; tax?: TaxSettings | null }) {
+    const body: Record<string, unknown> = {};
+    if (input.deliveryMethods) body.delivery_methods = input.deliveryMethods;
+    if (input.tax !== undefined) body.tax = input.tax ?? { rate: 0 };
+    return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, body)).data.data;
+  },
+
+  async listDiscounts(storefrontId: number) {
+    return (await apiClient.get<Envelope<DiscountCode[]>>(`/storefronts/${storefrontId}/discounts`)).data.data;
+  },
+
+  async createDiscount(storefrontId: number, input: DiscountInput) {
+    return (await apiClient.post<Envelope<DiscountCode>>(`/storefronts/${storefrontId}/discounts`, input)).data.data;
+  },
+
+  async updateDiscount(storefrontId: number, id: number, input: DiscountInput) {
+    return (await apiClient.patch<Envelope<DiscountCode>>(`/storefronts/${storefrontId}/discounts/${id}`, input)).data.data;
+  },
+
+  async deleteDiscount(storefrontId: number, id: number) {
+    await apiClient.delete(`/storefronts/${storefrontId}/discounts/${id}`);
+  },
+
+  // ---------- Online orders ----------
+
+  async listOrders(storefrontId: number, page = 1, limit = 20) {
+    return (
+      await apiClient.get<Envelope<{ orders: MerchantOrder[]; meta: { page: number; limit: number; total: number; pages: number } }>>(
+        `/storefronts/${storefrontId}/orders`,
+        { params: { page, limit } },
+      )
+    ).data.data;
+  },
+
+  /** Confirms payment of a pay-on-delivery order (creates its POS sale), or retries a failed sale. */
+  async markOrderPaid(storefrontId: number, orderId: number) {
+    return (await apiClient.post<Envelope<MerchantOrder>>(`/storefronts/${storefrontId}/orders/${orderId}/mark-paid`, {})).data.data;
+  },
+
+  async setOrderStatus(storefrontId: number, orderId: number, status: OrderStatus) {
+    return (await apiClient.patch<Envelope<MerchantOrder>>(`/storefronts/${storefrontId}/orders/${orderId}`, { status })).data.data;
   },
 };
 

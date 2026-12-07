@@ -163,6 +163,12 @@ export interface Cart {
   itemCount: number;
   subtotal: number;
   canCheckout: boolean;
+  /** Applied discount code. Older APIs omit it. */
+  discount?: { code: string; amount: number } | null;
+  /** A code on the cart that no longer applies, with the reason. */
+  discountError?: { code: string; message: string } | null;
+  /** Subtotal minus discount (delivery and tax come at checkout). */
+  total?: number;
 }
 
 export interface DeliveryMethod {
@@ -170,6 +176,63 @@ export interface DeliveryMethod {
   label: string;
   price: number;
   requiresAddress: boolean;
+  /** ISO country codes it delivers to; empty = everywhere. */
+  countries?: string[];
+  /** Free when the (discounted) subtotal is at least this. */
+  freeOver?: number | null;
+}
+
+/** In a checkout quote: the price after any free-delivery threshold. */
+export interface QuotedDeliveryMethod extends DeliveryMethod {
+  effectivePrice: number;
+}
+
+export interface TaxSettings {
+  /** Percent, e.g. 20. */
+  rate: number;
+  /** Prices already include it (e.g. UK VAT); otherwise it is added at checkout. */
+  included: boolean;
+  label: string;
+  /** Delivery is taxed too. */
+  shipping: boolean;
+}
+
+export interface CheckoutQuote {
+  currency: string | null;
+  deliveryMethods: QuotedDeliveryMethod[];
+  deliveryMethod: string | null;
+  discountCode: string | null;
+  discountError: { code: string; message: string } | null;
+  canCheckout: boolean;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  taxIncluded: boolean;
+  taxLabel: string | null;
+  total: number;
+}
+
+export interface DiscountCode {
+  id: number;
+  code: string;
+  type: "percent" | "fixed";
+  value: number;
+  minSubtotal: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  usageLimit: number | null;
+  usedCount: number;
+  active: boolean;
+}
+
+export type OrderStatus = "pending" | "processing" | "shipped" | "completed" | "cancelled";
+
+/** An order as the merchant sees it. */
+export interface MerchantOrder extends Omit<StorefrontOrder, "token" | "canPay"> {
+  id: number;
+  saleId: number | null;
+  saleState: "creating" | "created" | "failed" | null;
 }
 
 export interface Address {
@@ -195,6 +258,11 @@ export interface StorefrontOrder {
   shippingAddress: Address | null;
   deliveryMethod: DeliveryMethod;
   note: string | null;
+  discountCode?: string | null;
+  discount?: number;
+  tax?: number;
+  taxIncluded?: boolean;
+  taxLabel?: string | null;
   /** When the payment was confirmed. Older APIs omit it. */
   paidAt?: string | null;
   /** True for an unpaid card order: the shopper can (re)start payment. */
@@ -225,7 +293,7 @@ export interface StorefrontSummary {
   /** Header and footer menus (live as soon as they are saved). Older APIs omit it. */
   navigation?: Navigation;
   /** Checkout options. Older APIs omit it. */
-  checkout?: { deliveryMethods: DeliveryMethod[]; paymentMethods: string[] };
+  checkout?: { deliveryMethods: DeliveryMethod[]; paymentMethods: string[]; tax?: TaxSettings | null };
 }
 
 export interface BuilderPageRecord {

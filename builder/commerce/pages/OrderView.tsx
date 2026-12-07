@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { formatPrice } from "../../catalogApi";
+import { countryName } from "../countries";
 import { PayButton } from "../PayButton";
 import type { StorefrontOrder } from "../../types";
 
@@ -105,14 +106,32 @@ export function OrderView({
             <dt>Subtotal</dt>
             <dd>{money(order.subtotal)}</dd>
           </div>
+          {order.discount ? (
+            <div className="flex justify-between">
+              <dt>Discount{order.discountCode ? ` (${order.discountCode})` : ""}</dt>
+              <dd>−{money(order.discount)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between">
             <dt>{order.deliveryMethod.label}</dt>
             <dd>{order.shipping ? money(order.shipping) : "Free"}</dd>
           </div>
+          {order.tax && !order.taxIncluded ? (
+            <div className="flex justify-between">
+              <dt>{order.taxLabel ?? "Tax"}</dt>
+              <dd>{money(order.tax)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between text-base font-bold">
             <dt>Total</dt>
             <dd>{money(order.total)}</dd>
           </div>
+          {order.tax && order.taxIncluded ? (
+            <div className="flex justify-between text-xs" style={{ color: "var(--sf-muted)" }}>
+              <dt>Includes {order.taxLabel ?? "tax"}</dt>
+              <dd>{money(order.tax)}</dd>
+            </div>
+          ) : null}
         </dl>
       </section>
 
@@ -133,7 +152,9 @@ export function OrderView({
           <div>
             <h2 className="mb-1 font-semibold">Delivering to</h2>
             <p className="whitespace-pre-line" style={{ color: "var(--sf-muted)" }}>
-              {[order.customer.name, a.line1, a.line2, [a.city, a.postcode].filter(Boolean).join(" "), a.country].filter(Boolean).join("\n")}
+              {[order.customer.name, a.line1, a.line2, [a.city, a.postcode].filter(Boolean).join(" "), countryName(a.country)]
+                .filter(Boolean)
+                .join("\n")}
             </p>
           </div>
         ) : null}

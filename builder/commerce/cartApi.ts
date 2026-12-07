@@ -4,7 +4,7 @@
  */
 
 import { publicUrl } from "../catalogApi";
-import type { Address, Cart, PaymentMethod, StorefrontOrder } from "../types";
+import type { Address, Cart, CheckoutQuote, PaymentMethod, StorefrontOrder } from "../types";
 
 export class CartApiError extends Error {
   constructor(
@@ -43,6 +43,8 @@ export interface CheckoutInput {
   deliveryMethod: string;
   paymentMethod?: PaymentMethod;
   note?: string;
+  /** This store's address (origin), for the order link in emails. */
+  returnOrigin?: string;
 }
 
 /** Either where to send the shopper to pay, or that the order is already paid. */
@@ -59,6 +61,12 @@ export const cartApi = {
   /** Sets a line's quantity; 0 removes it. */
   set: (key: string, token: string, item: CartItemInput) =>
     send<Cart>("PUT", publicUrl(key, `/cart/${encodeURIComponent(token)}/items`), item),
+  applyDiscount: (key: string, token: string, code: string) =>
+    send<Cart>("POST", publicUrl(key, `/cart/${encodeURIComponent(token)}/discount`), { code }),
+  removeDiscount: (key: string, token: string) => send<Cart>("DELETE", publicUrl(key, `/cart/${encodeURIComponent(token)}/discount`)),
+  /** Delivery options for the country plus discount, tax and total, priced by the server. */
+  quote: (key: string, input: { cartToken: string; country?: string; deliveryMethod?: string }) =>
+    send<CheckoutQuote>("POST", publicUrl(key, "/checkout/quote"), input),
   checkout: (key: string, input: CheckoutInput) => send<StorefrontOrder>("POST", publicUrl(key, "/checkout"), input),
   /** Starts card payment; the server only accepts this store's own origin as the return address. */
   pay: (key: string, orderToken: string, returnOrigin: string) =>

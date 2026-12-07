@@ -17,6 +17,9 @@ interface CartContextValue {
   add: (item: CartItemInput) => Promise<boolean>;
   setQuantity: (item: CartItemInput) => Promise<boolean>;
   refresh: () => Promise<void>;
+  /** Applies a discount code; resolves to the reason when it can't be used, else null. */
+  applyDiscount: (code: string) => Promise<string | null>;
+  removeDiscount: () => Promise<void>;
   /** Forget the cart (after an order is placed). */
   clear: () => void;
 }
@@ -140,9 +143,47 @@ export function CartProvider({ storefrontKey, currency, children }: { storefront
 
   const clear = useCallback(() => apply(null), [apply]);
 
+  const applyDiscount = useCallback(
+    async (code: string) => {
+      const token = tokenRef.current;
+      if (!token) return "Your cart has expired";
+      setBusy(true);
+      try {
+        apply(await cartApi.applyDiscount(storefrontKey, token, code));
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : "That code isn't valid";
+      } finally {
+        setBusy(false);
+      }
+    },
+    [apply, storefrontKey],
+  );
+
+  const removeDiscount = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token) return;
+    await run(() => cartApi.removeDiscount(storefrontKey, token));
+  }, [run, storefrontKey]);
+
   const value = useMemo<CartContextValue>(
-    () => ({ storefrontKey, currency, cart, loading, busy, error, drawerOpen, setDrawerOpen, add, setQuantity, refresh, clear }),
-    [storefrontKey, currency, cart, loading, busy, error, drawerOpen, add, setQuantity, refresh, clear],
+    () => ({
+      storefrontKey,
+      currency,
+      cart,
+      loading,
+      busy,
+      error,
+      drawerOpen,
+      setDrawerOpen,
+      add,
+      setQuantity,
+      refresh,
+      applyDiscount,
+      removeDiscount,
+      clear,
+    }),
+    [storefrontKey, currency, cart, loading, busy, error, drawerOpen, add, setQuantity, refresh, applyDiscount, removeDiscount, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

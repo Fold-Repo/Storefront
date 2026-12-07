@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { formatPrice } from "../../catalogApi";
-import type { DeliveryMethod, PaymentMethod } from "../../types";
+import type { CheckoutQuote, DeliveryMethod, PaymentMethod } from "../../types";
+import { countryOptions } from "../countries";
+import { DiscountCodeForm } from "../DiscountCodeForm";
 import { CartApiError, PROBLEM_TEXT, cartApi, startCardPayment } from "../cartApi";
 import { useCart } from "../CartProvider";
 
@@ -23,6 +25,15 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 }
 
 const inputClass = "h-11 w-full border bg-transparent px-3";
+
+const CURRENCY_COUNTRY: Record<string, string> = { GBP: "GB", NGN: "NG", USD: "US", EUR: "IE", CAD: "CA", AUD: "AU" };
+
+/** Countries the store delivers to: everywhere if any delivery option is unrestricted. */
+function shippingCountries(methods: DeliveryMethod[]) {
+  const delivery = methods.filter(m => m.requiresAddress);
+  if (!delivery.length || delivery.some(m => !m.countries?.length)) return countryOptions();
+  return countryOptions([...new Set(delivery.flatMap(m => m.countries ?? []))]);
+}
 
 const PAYMENT_LABEL: Record<PaymentMethod, { title: string; hint: string }> = {
   card: { title: "Pay now by card", hint: "You'll pay securely on Stripe, then come back here." },
@@ -46,6 +57,36 @@ export function CheckoutForm({
   const [method, setMethod] = useState(deliveryMethods[0]?.id ?? "");
   const [payment, setPayment] = useState<PaymentMethod>(paymentMethods[0] ?? "manual");
   const [step, setStep] = useState<"placing" | "paying">("placing");
+  const countries = useMemo(() => shippingCountries(deliveryMethods), [deliveryMethods]);
+  const [country, setCountry] = useState(() => {
+    const guess = CURRENCY_COUNTRY[ctx?.currency ?? ""];
+    return countries.some(c => c.code === guess) ? guess : (countries[0]?.code ?? "");
+  });
+  const [quote, setQuote] = useState<{ key: string; value: CheckoutQuote } | null>(null);
+  const cartToken = ctx?.cart?.token;
+  // Re-quote whenever anything that changes the price changes.
+  const quoteKey = ctx?.cart
+    ? [ctx.cart.token, ctx.cart.subtotal, ctx.cart.discount?.code ?? "", ctx.cart.discount?.amount ?? 0, country, method].join("|")
+    : "";
+
+  useEffect(() => {
+    if (!cartToken || !quoteKey || !ctx) return;
+    let active = true;
+    cartApi
+      .quote(ctx.storefrontKey, { cartToken, country, deliveryMethod: method })
+      .then(value => {
+        if (!active) return;
+        setQuote({ key: quoteKey, value });
+        // The chosen option isn't offered for this country: pick the first one that is.
+        if (!value.deliveryMethod && value.deliveryMethods[0]) setMethod(value.deliveryMethods[0].id);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+    // ctx is stable enough for this: only the values in quoteKey change the quote.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,8 +105,21 @@ export function CheckoutForm({
     );
   }
 
-  const delivery = deliveryMethods.find(m => m.id === method) ?? null;
-  const total = cart.subtotal + (delivery?.price ?? 0);
+  const current = quote?.key === quoteKey ? quote.value : null;
+  const options = quote?.value.deliveryMethods ?? deliveryMethods.map(m => ({ ...m, effectivePrice: m.price }));
+  const delivery = options.find(m => m.id === method) ?? null;
+  const discount = cart.discount?.amount ?? 0;
+  // Until the server's quote for these choices arrives, show an estimate without tax.
+  const totals = current ?? {
+    subtotal: cart.subtotal,
+    discount,
+    shipping: delivery?.effectivePrice ?? 0,
+    tax: 0,
+    taxIncluded: false,
+    taxLabel: null,
+    total: cart.subtotal - discount + (delivery?.effectivePrice ?? 0),
+  };
+  const total = totals.total;
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -80,9 +134,10 @@ export function CheckoutForm({
         customer: { name: get("name"), email: get("email"), phone: get("phone") || undefined },
         deliveryMethod: method,
         shippingAddress: delivery?.requiresAddress
-          ? { line1: get("line1"), line2: get("line2"), city: get("city"), postcode: get("postcode"), country: get("country") }
+          ? { line1: get("line1"), line2: get("line2"), city: get("city"), postcode: get("postcode"), country }
           : undefined,
         paymentMethod: payment,
+        returnOrigin: window.location.origin,
         note: get("note") || undefined,
       });
       const orderUrl = `/orders/${encodeURIComponent(order.token)}`;
@@ -100,8 +155,8 @@ export function CheckoutForm({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not place your order");
-      // Prices or stock changed: show the latest cart.
-      if (err instanceof CartApiError && err.code === "CART_CHANGED") await ctx.refresh();
+      // Prices, stock or the discount code changed: show the latest cart.
+      if (err instanceof CartApiError && (err.code === "CART_CHANGED" || err.code === "DISCOUNT_INVALID")) await ctx.refresh();
       setSubmitting(false);
     }
   };
@@ -128,7 +183,23 @@ export function CheckoutForm({
 
         <fieldset className="space-y-3">
           <legend className="mb-3 text-lg font-semibold">Delivery</legend>
-          {deliveryMethods.map(m => (
+          <Field label="Country / region">
+            <select
+              name="country"
+              value={country}
+              onChange={e => setCountry(e.target.value)}
+              autoComplete="country"
+              className={inputClass}
+              style={{ ...fieldStyle, colorScheme: "light" }}
+            >
+              {countries.map(c => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {options.map(m => (
             <label
               key={m.id}
               className="flex cursor-pointer items-center justify-between gap-3 border p-4"
@@ -145,7 +216,14 @@ export function CheckoutForm({
                 />
                 {m.label}
               </span>
-              <span className="font-semibold">{m.price ? formatPrice(m.price, cart.currency) : "Free"}</span>
+              <span className="text-right font-semibold">
+                {m.effectivePrice ? formatPrice(m.effectivePrice, cart.currency) : "Free"}
+                {m.price && !m.effectivePrice ? (
+                  <span className="block text-xs font-normal" style={{ color: "var(--sf-muted)" }}>
+                    Free over {formatPrice(m.freeOver ?? 0, cart.currency)}
+                  </span>
+                ) : null}
+              </span>
             </label>
           ))}
         </fieldset>
@@ -159,15 +237,12 @@ export function CheckoutForm({
             <Field label="Address line 2 (optional)">
               <input name="line2" autoComplete="address-line2" maxLength={200} className={inputClass} style={fieldStyle} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Town / city">
                 <input name="city" required autoComplete="address-level2" maxLength={100} className={inputClass} style={fieldStyle} />
               </Field>
               <Field label="Postcode">
                 <input name="postcode" autoComplete="postal-code" maxLength={20} className={inputClass} style={fieldStyle} />
-              </Field>
-              <Field label="Country">
-                <input name="country" required autoComplete="country-name" maxLength={60} className={inputClass} style={fieldStyle} />
               </Field>
             </div>
           </section>
@@ -226,15 +301,34 @@ export function CheckoutForm({
             <dt>Subtotal</dt>
             <dd>{formatPrice(cart.subtotal, cart.currency)}</dd>
           </div>
+          {totals.discount ? (
+            <div className="flex justify-between">
+              <dt>Discount{cart.discount ? ` (${cart.discount.code})` : ""}</dt>
+              <dd>−{formatPrice(totals.discount, cart.currency)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between">
             <dt>Delivery</dt>
-            <dd>{delivery?.price ? formatPrice(delivery.price, cart.currency) : "Free"}</dd>
+            <dd>{totals.shipping ? formatPrice(totals.shipping, cart.currency) : "Free"}</dd>
           </div>
+          {totals.tax && !totals.taxIncluded ? (
+            <div className="flex justify-between">
+              <dt>{totals.taxLabel ?? "Tax"}</dt>
+              <dd>{formatPrice(totals.tax, cart.currency)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between pt-1 text-base font-bold">
             <dt>Total</dt>
             <dd>{formatPrice(total, cart.currency)}</dd>
           </div>
+          {totals.tax && totals.taxIncluded ? (
+            <div className="flex justify-between text-xs" style={{ color: "var(--sf-muted)" }}>
+              <dt>Includes {totals.taxLabel ?? "tax"}</dt>
+              <dd>{formatPrice(totals.tax, cart.currency)}</dd>
+            </div>
+          ) : null}
         </dl>
+        <DiscountCodeForm />
         <p className="text-xs" style={{ color: "var(--sf-muted)" }}>
           {payment === "card"
             ? "You'll be taken to a secure Stripe page to pay by card."
@@ -247,7 +341,7 @@ export function CheckoutForm({
         ) : null}
         <button
           type="submit"
-          disabled={submitting || !cart.canCheckout}
+          disabled={submitting || !cart.canCheckout || !delivery || !current}
           className="w-full py-3 font-semibold disabled:opacity-50"
           style={{ background: "var(--sf-primary)", color: "var(--sf-primary-contrast)", borderRadius: "var(--sf-radius)" }}
         >

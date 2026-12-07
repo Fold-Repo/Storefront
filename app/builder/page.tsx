@@ -77,12 +77,20 @@ export default function BuilderHome() {
                   {s.customDomain ? ` · ${s.customDomain}` : ""} · {s.currency ?? "no currency"} · {s.status}
                 </p>
               </div>
-              <Link
-                href={`/builder/${s.id}?path=/`}
-                className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                Edit home page
-              </Link>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Link href={`/builder/${s.id}/orders`} className="rounded border px-3 py-2 text-sm hover:bg-gray-50">
+                  Orders
+                </Link>
+                <Link href={`/builder/${s.id}/checkout`} className="rounded border px-3 py-2 text-sm hover:bg-gray-50">
+                  Checkout settings
+                </Link>
+                <Link
+                  href={`/builder/${s.id}?path=/`}
+                  className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                >
+                  Edit home page
+                </Link>
+              </div>
             </div>
           ))
         )}

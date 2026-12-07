@@ -2,6 +2,7 @@
 
 import { formatPrice } from "../../catalogApi";
 import { CartLines } from "../CartLines";
+import { DiscountCodeForm } from "../DiscountCodeForm";
 import { useCart } from "../CartProvider";
 
 export function CartPageView() {
@@ -36,13 +37,26 @@ export function CartPageView() {
             <CartLines cart={cart} />
           </div>
           <aside className="h-fit border p-5" style={{ borderColor: "var(--sf-border)", borderRadius: "var(--sf-radius)", background: "var(--sf-surface)" }}>
-            <div className="mb-1 flex justify-between font-semibold">
+            <div className="mb-1 flex justify-between">
               <span>Subtotal</span>
               <span>{formatPrice(cart.subtotal, cart.currency)}</span>
             </div>
+            {cart.discount ? (
+              <div className="mb-1 flex justify-between">
+                <span>Discount</span>
+                <span>−{formatPrice(cart.discount.amount, cart.currency)}</span>
+              </div>
+            ) : null}
+            <div className="mb-1 flex justify-between font-semibold">
+              <span>Total</span>
+              <span>{formatPrice(cart.total ?? cart.subtotal, cart.currency)}</span>
+            </div>
             <p className="mb-4 text-sm" style={{ color: "var(--sf-muted)" }}>
-              Delivery is calculated at checkout.
+              Delivery and any tax are calculated at checkout.
             </p>
+            <div className="mb-4">
+              <DiscountCodeForm />
+            </div>
             {cart.canCheckout ? (
               <a
                 href="/checkout"

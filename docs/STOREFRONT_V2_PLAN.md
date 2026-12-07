@@ -153,7 +153,17 @@ Slice 2 done (online payments, order → POS sale):
 - Migration: `20261207150000_add_storefront_order_payments`.
 - Local dev: `dev:local` sets `STOREFRONT_DEV_PAYMENTS=true`, which (outside production, with no Stripe key configured) swaps Stripe for a stand-in payment page on the backend with Pay/Cancel buttons.
 - Not in this slice: **Opay** (the live Opay provider can't initialise payments yet and its flow is built around an existing in-store sale; it plugs into the same gateway interface later), refunds, stock reservation (stock is checked at checkout and decremented when paid, so two shoppers can pay for the last item), choosing which store fulfils online orders (uses the business's first store), a stuck `sale_state = creating` after a crash mid-sale (needs a sweep).
-Slice 3: discount codes, delivery zones, tax; merchant dashboard UI for online orders (incl. mark paid) and delivery options; order emails; Opay.
+Slice 3 done (checkout pricing, merchant pages, order emails):
+- [x] Discount codes: `storefront_discounts` (percent or fixed, minimum order, start/end, usage limit, on/off). Merchant `GET/POST /storefronts/:id/discounts`, `PATCH/DELETE …/discounts/:discountId`. Shopper `POST/DELETE /public/storefront/:key/cart/:token/discount`; the cart returns `discount`, `discountError` (a code that stopped applying, with the reason) and `total`. A use is counted when the order is placed (atomic, so a limit can't be over-used) and released if the order is cancelled.
+- [x] Delivery zones: each delivery option has `countries` (ISO codes, empty = everywhere) and `freeOver` (free at/above the discounted subtotal). The address country is now an ISO code from a select.
+- [x] Tax: `PATCH /storefronts/:id { tax: { rate, included, label, shipping } }` (`rate: 0` turns it off). Included tax (e.g. UK VAT) is shown as "Includes VAT"; otherwise it is added to the total.
+- [x] `POST /public/storefront/:key/checkout/quote { cartToken, country, deliveryMethod }`: options for the country with their price after thresholds, plus discount, tax and total. Checkout charges exactly that; orders store `discount_code`, `discount_total`, `tax_total`, `tax_included`, `tax_label`. POS sales get `order_discount`/`order_tax`. Discounted orders go to Stripe as one line for the total.
+- [x] Order status: `PATCH /storefronts/:id/orders/:orderId { status }`, pending → processing → shipped → completed; unpaid orders can be cancelled.
+- [x] Order emails through the existing EmailService queue: shopper on order placed (pay on delivery), paid (card), sent/ready, cancelled; business owner on each new order. HTML is escaped; failures are logged and never fail the request.
+- [x] Builder: store list links to **Orders** (list, details, mark paid / retry POS sale, status buttons) and **Checkout settings** (delivery options with countries and free-over, tax, discount codes). Saving clears the live store cache.
+- [x] Storefront: discount code box in the cart and checkout, country select, server-priced totals with discount, delivery and tax on checkout, order page and emails.
+- Migration: `20261207160000_add_storefront_discounts_and_tax`.
+- Not done: **Opay** (still blocked: the live provider can't initialise payments), refunds, per-country tax rates, codes limited to products or one use per customer.
 
 Deploy notes (slice 2): run `20261207150000_add_storefront_order_payments`; in Stripe add a **Connect** webhook endpoint for `/api/v1/webhooks/storefront/stripe` and set `STOREFRONT_STRIPE_WEBHOOK_SECRET`; set `STOREFRONT_ROOT_DOMAINS` to the stores' root domain(s). Never set `STOREFRONT_DEV_PAYMENTS` in production.
 
