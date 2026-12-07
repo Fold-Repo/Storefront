@@ -1,4 +1,4 @@
-import { safeHref } from "./safeHref";
+import { ThemeButton } from "./ThemeButton";
 
 export type HeroVariant = "centered" | "split" | "image-background";
 
@@ -9,23 +9,11 @@ export interface HeroProps {
   subtitle: string;
   ctaLabel: string;
   ctaHref: string;
-  imageUrl: string;
+  imageUrl?: string;
+  imageAlt?: string;
 }
 
-function CallToAction({ label, href }: { label: string; href: string }) {
-  if (!label) return null;
-  return (
-    <a
-      href={safeHref(href)}
-      className="inline-flex items-center justify-center px-7 py-3 text-sm font-semibold transition-opacity hover:opacity-90"
-      style={{ background: "var(--sf-primary)", color: "var(--sf-primary-contrast)", borderRadius: "var(--sf-radius)" }}
-    >
-      {label}
-    </a>
-  );
-}
-
-export function Hero({ variant, eyebrow, title, subtitle, ctaLabel, ctaHref, imageUrl }: HeroProps) {
+export function Hero({ variant, eyebrow, title, subtitle, ctaLabel, ctaHref, imageUrl, imageAlt = "" }: HeroProps) {
   if (variant === "image-background") {
     return (
       <section
@@ -42,7 +30,7 @@ export function Hero({ variant, eyebrow, title, subtitle, ctaLabel, ctaHref, ima
           <h1 className="text-4xl font-extrabold leading-tight md:text-6xl">{title}</h1>
           {subtitle ? <p className="mx-auto mt-5 max-w-2xl text-lg opacity-90">{subtitle}</p> : null}
           <div className="mt-8">
-            <CallToAction label={ctaLabel} href={ctaHref} />
+            <ThemeButton label={ctaLabel} href={ctaHref} />
           </div>
         </div>
       </section>
@@ -62,7 +50,7 @@ export function Hero({ variant, eyebrow, title, subtitle, ctaLabel, ctaHref, ima
             <h1 className="text-4xl font-extrabold leading-tight md:text-5xl">{title}</h1>
             {subtitle ? <p className="mt-5 text-lg" style={{ color: "var(--sf-muted)" }}>{subtitle}</p> : null}
             <div className="mt-8">
-              <CallToAction label={ctaLabel} href={ctaHref} />
+              <ThemeButton label={ctaLabel} href={ctaHref} />
             </div>
           </div>
           <div
@@ -71,7 +59,7 @@ export function Hero({ variant, eyebrow, title, subtitle, ctaLabel, ctaHref, ima
           >
             {imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+              <img src={imageUrl} alt={imageAlt} className="h-full w-full object-cover" />
             ) : null}
           </div>
         </div>
@@ -90,7 +78,7 @@ export function Hero({ variant, eyebrow, title, subtitle, ctaLabel, ctaHref, ima
         <h1 className="text-4xl font-extrabold leading-tight md:text-6xl">{title}</h1>
         {subtitle ? <p className="mx-auto mt-5 max-w-2xl text-lg" style={{ color: "var(--sf-muted)" }}>{subtitle}</p> : null}
         <div className="mt-8">
-          <CallToAction label={ctaLabel} href={ctaHref} />
+          <ThemeButton label={ctaLabel} href={ctaHref} />
         </div>
       </div>
     </section>

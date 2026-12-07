@@ -33,7 +33,14 @@ export interface ThemeTokens {
 }
 
 export interface RootProps {
+  /** Page <title>. */
   title?: string;
+  /** Meta description for search results and link previews. */
+  description?: string;
+  /** Image used when the page is shared on social media. */
+  ogImage?: string;
+  /** Ask search engines not to index this page. */
+  noIndex?: boolean;
   theme?: ThemeSettings;
 }
 

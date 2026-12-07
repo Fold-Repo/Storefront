@@ -11,14 +11,69 @@ import { catalogApi } from "./catalogApi";
 import { Hero, type HeroProps } from "./components/Hero";
 import { ProductGrid, type ProductGridProps } from "./components/ProductGrid";
 import { RichText, type RichTextProps } from "./components/RichText";
-import { FONTS, RADII, THEME_PRESETS, googleFontHref, resolveTheme, themeStyle } from "./theme";
-import type { BuilderMetadata, CatalogCategory, RootProps, ThemeSettings } from "./types";
+import { AnnouncementBar, type AnnouncementBarProps } from "./components/AnnouncementBar";
+import { CallToAction, type CallToActionProps } from "./components/CallToAction";
+import { CategoryGrid, type CategoryGridProps } from "./components/CategoryGrid";
+import { Faq, type FaqProps } from "./components/Faq";
+import { FEATURE_ICON_OPTIONS, Features, type FeaturesProps } from "./components/Features";
+import { Gallery, type GalleryProps } from "./components/Gallery";
+import { ImageWithText, type ImageWithTextProps } from "./components/ImageWithText";
+import { Spacer, type SpacerProps } from "./components/Spacer";
+import { Testimonials, type TestimonialsProps } from "./components/Testimonials";
+import { ImageFieldInput } from "./fields/ImageField";
+import { LinkFieldInput } from "./fields/LinkField";
+import { ProductPickerInput, type PickedProduct } from "./fields/ProductPickerField";
+import { ThemePresetInput } from "./fields/ThemePresetField";
+import { FONTS, RADII, googleFontHref, resolveTheme, themeStyle } from "./theme";
+import type { BuilderMetadata, CatalogCategory, CatalogProduct, RootProps, ThemePresetId, ThemeSettings } from "./types";
 
 type Components = {
+  AnnouncementBar: AnnouncementBarProps;
   Hero: HeroProps;
   ProductGrid: ProductGridProps;
+  CategoryGrid: CategoryGridProps;
+  ImageWithText: ImageWithTextProps;
   RichText: RichTextProps;
+  Features: FeaturesProps;
+  Testimonials: TestimonialsProps;
+  Faq: FaqProps;
+  Gallery: GalleryProps;
+  CallToAction: CallToActionProps;
+  Spacer: SpacerProps;
 };
+
+/* Custom fields. Their editors are client components; the config only references them. */
+
+const imageField = (label: string): CustomField<string | undefined> => ({
+  type: "custom",
+  label,
+  render: ({ value, onChange, readOnly }) => <ImageFieldInput label={label} value={value} onChange={onChange} readOnly={readOnly} />,
+});
+
+const linkField = (label: string): CustomField<string> => ({
+  type: "custom",
+  label,
+  render: ({ value, onChange, readOnly }) => <LinkFieldInput label={label} value={value} onChange={onChange} readOnly={readOnly} />,
+});
+
+const productPickerField: CustomField<PickedProduct[] | undefined> = {
+  type: "custom",
+  label: "Picked products",
+  render: ({ value, onChange, readOnly }) => (
+    <ProductPickerInput label="Picked products" value={value} onChange={onChange} readOnly={readOnly} />
+  ),
+};
+
+const themePresetField: CustomField<ThemePresetId> = {
+  type: "custom",
+  label: "Preset",
+  render: ({ value, onChange, readOnly }) => <ThemePresetInput value={value} onChange={onChange} readOnly={readOnly} />,
+};
+
+/** Puck passes metadata to resolveData; the storefront handle lives there. */
+const storefrontKeyOf = (metadata: unknown) => (metadata as Partial<BuilderMetadata> | undefined)?.storefrontKey;
+
+const radio = <T extends string | number>(pairs: [string, T][]) => pairs.map(([label, value]) => ({ label, value }));
 
 const colorField: CustomField<string | undefined> = {
   type: "custom",
@@ -61,10 +116,10 @@ function loadCategories(key: string) {
   return categoryCache.get(key)!;
 }
 
-const DATA_PROPS: (keyof ProductGridProps)[] = ["source", "category", "sort", "limit"];
+const DATA_PROPS: (keyof ProductGridProps)[] = ["source", "category", "sort", "limit", "picked"];
 
 /** Props filled by resolveData; never stored — the server re-resolves them on every render. */
-const RESOLVED_PROPS = ["products", "loadError"];
+const RESOLVED_PROPS = ["products", "categories", "loadError"];
 
 export function stripResolvedData<T extends { content: { props: Record<string, unknown> }[] }>(document: T): T {
   return {
@@ -98,19 +153,30 @@ export function pageForStorage<T extends { root?: { props?: Record<string, unkno
 
 export const builderConfig: Config<Components, RootProps> = {
   categories: {
-    banners: { title: "Hero & banners", components: ["Hero"] },
-    commerce: { title: "Products", components: ["ProductGrid"] },
-    content: { title: "Content", components: ["RichText"] },
+    banners: { title: "Hero & banners", components: ["Hero", "AnnouncementBar", "CallToAction"] },
+    commerce: { title: "Products", components: ["ProductGrid", "CategoryGrid"] },
+    content: { title: "Content", components: ["ImageWithText", "RichText", "Features", "Testimonials", "Faq", "Gallery"] },
+    layout: { title: "Layout", components: ["Spacer"] },
   },
 
   root: {
     fields: {
       title: { type: "text", label: "Page title (SEO)" },
+      description: { type: "textarea", label: "Search description (SEO)" },
+      ogImage: imageField("Social share image"),
+      noIndex: {
+        type: "radio",
+        label: "Show in search engines",
+        options: [
+          { label: "Yes", value: false },
+          { label: "No (hide)", value: true },
+        ],
+      },
       theme: {
         type: "object",
         label: "Theme (whole store)",
         objectFields: {
-          preset: { type: "select", label: "Preset", options: options(THEME_PRESETS) },
+          preset: themePresetField,
           primaryColor: colorField,
           font: { type: "select", label: "Font", options: [{ label: "Preset font", value: undefined }, ...options(FONTS)] },
           radius: { type: "select", label: "Corners", options: [{ label: "Preset corners", value: undefined }, ...options(RADII)] },
@@ -144,8 +210,9 @@ export const builderConfig: Config<Components, RootProps> = {
         title: { type: "textarea", label: "Headline" },
         subtitle: { type: "textarea", label: "Subheading" },
         ctaLabel: { type: "text", label: "Button text" },
-        ctaHref: { type: "text", label: "Button link" },
-        imageUrl: { type: "text", label: "Image URL" },
+        ctaHref: linkField("Button link"),
+        imageUrl: imageField("Image"),
+        imageAlt: { type: "text", label: "Image description (for screen readers)" },
       },
       defaultProps: {
         variant: "centered",
@@ -155,6 +222,7 @@ export const builderConfig: Config<Components, RootProps> = {
         ctaLabel: "Shop now",
         ctaHref: "/products",
         imageUrl: "",
+        imageAlt: "",
       },
       render: props => <Hero {...props} />,
     },
@@ -169,9 +237,19 @@ export const builderConfig: Config<Components, RootProps> = {
           options: [
             { label: "All products", value: "all" },
             { label: "From a category", value: "category" },
+            { label: "Pick products", value: "selected" },
           ],
         },
         category: { type: "select", label: "Category", options: [] },
+        picked: productPickerField,
+        layout: {
+          type: "radio",
+          label: "Layout",
+          options: [
+            { label: "Grid", value: "grid" },
+            { label: "Carousel", value: "carousel" },
+          ],
+        },
         sort: {
           type: "select",
           label: "Sort by",
@@ -200,14 +278,20 @@ export const builderConfig: Config<Components, RootProps> = {
         sort: "newest",
         limit: 8,
         columns: 4,
+        layout: "grid",
+        picked: [],
       },
 
       // Category dropdown is filled from the merchant's real categories.
       resolveFields: async (data, { fields, metadata }) => {
-        const key = (metadata as Partial<BuilderMetadata>)?.storefrontKey;
+        const key = storefrontKeyOf(metadata);
         const categories = key ? await loadCategories(key) : [];
+        const selected = data.props.source === "selected";
         return {
           ...fields,
+          picked: { ...productPickerField, visible: selected },
+          sort: { ...fields.sort, visible: !selected },
+          limit: { ...fields.limit, visible: !selected },
           category: {
             type: "select",
             label: "Category",
@@ -228,8 +312,14 @@ export const builderConfig: Config<Components, RootProps> = {
           return { props };
         }
 
-        const key = (metadata as Partial<BuilderMetadata>)?.storefrontKey;
+        const key = storefrontKeyOf(metadata);
         if (!key) return { props: { ...props, products: [], loadError: "No storefront selected" } };
+        if (props.source === "selected") {
+          const slugs = (props.picked ?? []).slice(0, 12).map(p => p.slug);
+          // Missing or deactivated products are skipped rather than breaking the section.
+          const found = await Promise.all(slugs.map(slug => catalogApi.product(key, slug, { revalidate: 60 }).catch(() => null)));
+          return { props: { ...props, products: found.filter((p): p is CatalogProduct => p !== null), loadError: null } };
+        }
         if (props.source === "category" && !props.category) {
           return { props: { ...props, products: [], loadError: null } };
         }
@@ -249,6 +339,211 @@ export const builderConfig: Config<Components, RootProps> = {
         }
       },
       render: ({ puck, ...props }) => <ProductGrid {...props} isEditing={puck.isEditing} />,
+    },
+
+    AnnouncementBar: {
+      label: "Announcement bar",
+      fields: {
+        text: { type: "text", label: "Message" },
+        linkLabel: { type: "text", label: "Link text (optional)" },
+        linkHref: linkField("Link"),
+        tone: { type: "radio", label: "Colour", options: radio([["Brand", "primary"], ["Dark", "dark"], ["Light", "surface"]]) },
+      },
+      defaultProps: { text: "Free delivery on orders over £40", linkLabel: "Shop now", linkHref: "/products", tone: "primary" },
+      render: props => <AnnouncementBar {...props} />,
+    },
+
+    CategoryGrid: {
+      label: "Category grid",
+      fields: {
+        title: { type: "text", label: "Heading" },
+        style: { type: "radio", label: "Style", options: radio([["Tiles", "tiles"], ["Circles", "circles"]]) },
+        limit: { type: "number", label: "How many", min: 1, max: 12 },
+      },
+      defaultProps: { title: "Shop by category", style: "tiles", limit: 6 },
+      resolveData: async (data, { changed, lastData, metadata, trigger }) => {
+        const props = data.props;
+        if (trigger === "move" || (lastData && props.categories && !changed.limit)) return { props };
+        const key = storefrontKeyOf(metadata);
+        if (!key) return { props: { ...props, categories: [], loadError: "No storefront selected" } };
+        try {
+          const categories = await catalogApi.categories(key, { revalidate: 60 });
+          return { props: { ...props, categories, loadError: null } };
+        } catch (error) {
+          return { props: { ...props, categories: [], loadError: error instanceof Error ? error.message : "Request failed" } };
+        }
+      },
+      render: ({ puck, ...props }) => <CategoryGrid {...props} isEditing={puck.isEditing} />,
+    },
+
+    ImageWithText: {
+      label: "Image with text",
+      fields: {
+        imageUrl: imageField("Image"),
+        imageAlt: { type: "text", label: "Image description (for screen readers)" },
+        imagePosition: { type: "radio", label: "Image side", options: radio([["Left", "left"], ["Right", "right"]]) },
+        eyebrow: { type: "text", label: "Small heading" },
+        heading: { type: "text", label: "Heading" },
+        body: { type: "textarea", label: "Text" },
+        ctaLabel: { type: "text", label: "Button text" },
+        ctaHref: linkField("Button link"),
+        background: { type: "radio", label: "Background", options: radio([["None", "none"], ["Tinted", "surface"]]) },
+      },
+      defaultProps: {
+        imageUrl: "",
+        imageAlt: "",
+        imagePosition: "left",
+        eyebrow: "Our story",
+        heading: "Made with care, sold with pride",
+        body: "Tell shoppers what makes your products special: where they come from, how they are made and who makes them.",
+        ctaLabel: "Learn more",
+        ctaHref: "/about",
+        background: "none",
+      },
+      render: props => <ImageWithText {...props} />,
+    },
+
+    Features: {
+      label: "Features / benefits",
+      fields: {
+        title: { type: "text", label: "Heading" },
+        style: { type: "radio", label: "Style", options: radio([["Plain", "plain"], ["Cards", "cards"]]) },
+        items: {
+          type: "array",
+          label: "Items",
+          max: 8,
+          getItemSummary: item => item.title || "Item",
+          defaultItemProps: { icon: "star", title: "New benefit", text: "" },
+          arrayFields: {
+            icon: { type: "select", label: "Icon", options: FEATURE_ICON_OPTIONS },
+            title: { type: "text", label: "Title" },
+            text: { type: "textarea", label: "Text" },
+          },
+        },
+      },
+      defaultProps: {
+        title: "",
+        style: "plain",
+        items: [
+          { icon: "truck", title: "Fast delivery", text: "Dispatched within 48 hours" },
+          { icon: "return", title: "Easy returns", text: "30 days to change your mind" },
+          { icon: "shield", title: "Secure checkout", text: "Card, OPay and more" },
+          { icon: "chat", title: "Real support", text: "Chat with us on WhatsApp" },
+        ],
+      },
+      render: props => <Features {...props} />,
+    },
+
+    Testimonials: {
+      label: "Testimonials",
+      fields: {
+        title: { type: "text", label: "Heading" },
+        style: { type: "radio", label: "Style", options: radio([["Cards", "cards"], ["Single quote", "quote"]]) },
+        items: {
+          type: "array",
+          label: "Reviews",
+          max: 9,
+          getItemSummary: item => item.name || "Review",
+          defaultItemProps: { quote: "", name: "", detail: "" },
+          arrayFields: {
+            quote: { type: "textarea", label: "Quote" },
+            name: { type: "text", label: "Name" },
+            detail: { type: "text", label: "Detail (e.g. city or product)" },
+          },
+        },
+      },
+      defaultProps: {
+        title: "What customers say",
+        style: "cards",
+        items: [
+          { quote: "Add a real review from one of your customers here.", name: "Customer name", detail: "City" },
+        ],
+      },
+      render: props => <Testimonials {...props} />,
+    },
+
+    Faq: {
+      label: "FAQ",
+      fields: {
+        title: { type: "text", label: "Heading" },
+        items: {
+          type: "array",
+          label: "Questions",
+          max: 20,
+          getItemSummary: item => item.question || "Question",
+          defaultItemProps: { question: "New question", answer: "" },
+          arrayFields: {
+            question: { type: "text", label: "Question" },
+            answer: { type: "textarea", label: "Answer" },
+          },
+        },
+      },
+      defaultProps: {
+        title: "Frequently asked questions",
+        items: [
+          { question: "How long does delivery take?", answer: "Most orders arrive within 2–4 working days." },
+          { question: "Can I return an item?", answer: "Yes, within 30 days of delivery." },
+        ],
+      },
+      render: props => <Faq {...props} />,
+    },
+
+    Gallery: {
+      label: "Image gallery",
+      fields: {
+        title: { type: "text", label: "Heading" },
+        images: {
+          type: "array",
+          label: "Images",
+          max: 24,
+          getItemSummary: (item, index) => item.alt || `Image ${(index ?? 0) + 1}`,
+          defaultItemProps: { url: "", alt: "" },
+          arrayFields: {
+            url: imageField("Image"),
+            alt: { type: "text", label: "Description (for screen readers)" },
+          },
+        },
+        columns: { type: "radio", label: "Columns", options: radio<number>([["2", 2], ["3", 3], ["4", 4]]) },
+        aspect: { type: "radio", label: "Shape", options: radio([["Square", "square"], ["Portrait", "portrait"], ["Landscape", "landscape"]]) },
+      },
+      defaultProps: { title: "", images: [], columns: 3, aspect: "square" },
+      render: ({ puck, ...props }) => <Gallery {...props} isEditing={puck.isEditing} />,
+    },
+
+    CallToAction: {
+      label: "Call to action",
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        text: { type: "textarea", label: "Text" },
+        primaryLabel: { type: "text", label: "Button text" },
+        primaryHref: linkField("Button link"),
+        secondaryLabel: { type: "text", label: "Second button text (optional)" },
+        secondaryHref: linkField("Second button link"),
+        style: { type: "radio", label: "Style", options: radio([["Banner", "banner"], ["Boxed", "boxed"], ["Image", "image"]]) },
+        imageUrl: imageField("Background image"),
+      },
+      defaultProps: {
+        heading: "Ready to treat yourself?",
+        text: "New arrivals every week. Free delivery on orders over £40.",
+        primaryLabel: "Shop now",
+        primaryHref: "/products",
+        secondaryLabel: "",
+        secondaryHref: "",
+        style: "banner",
+        imageUrl: "",
+      },
+      resolveFields: (data, { fields }) => ({ ...fields, imageUrl: { ...imageField("Background image"), visible: data.props.style === "image" } }),
+      render: props => <CallToAction {...props} />,
+    },
+
+    Spacer: {
+      label: "Spacer / divider",
+      fields: {
+        size: { type: "radio", label: "Height", options: radio([["Small", "small"], ["Medium", "medium"], ["Large", "large"]]) },
+        divider: { type: "radio", label: "Line", options: [{ label: "Show line", value: true }, { label: "No line", value: false }] },
+      },
+      defaultProps: { size: "medium", divider: false },
+      render: props => <Spacer {...props} />,
     },
 
     RichText: {
@@ -290,6 +585,7 @@ export const STARTER_HOME: { root: { props: RootProps }; content: { type: keyof 
   content: [
     { type: "Hero", props: { id: "Hero-starter", ...builderConfig.components.Hero.defaultProps } },
     { type: "ProductGrid", props: { id: "ProductGrid-starter", ...builderConfig.components.ProductGrid.defaultProps } },
+    { type: "Features", props: { id: "Features-starter", ...builderConfig.components.Features.defaultProps } },
     { type: "RichText", props: { id: "RichText-starter", ...builderConfig.components.RichText.defaultProps } },
   ],
 };

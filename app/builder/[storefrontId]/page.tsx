@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { STARTER_HOME, builderConfig, pageForStorage, themeOf, withTheme } from "@/builder/config";
+import { BuilderEditorProvider } from "@/builder/editorContext";
 import { apiErrorMessage, merchantApi } from "@/builder/merchantApi";
 import type { BuilderPageRecord, PageDocument, StorefrontSummary } from "@/builder/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -175,6 +176,7 @@ function BuilderEditor() {
 
   return (
     <div className="h-screen">
+      <BuilderEditorProvider value={{ storefrontId: storefront.id, storefrontKey: storefront.handle }}>
       <Puck
         config={builderConfig}
         data={document}
@@ -222,6 +224,7 @@ function BuilderEditor() {
           ),
         }}
       />
+      </BuilderEditorProvider>
     </div>
   );
 }

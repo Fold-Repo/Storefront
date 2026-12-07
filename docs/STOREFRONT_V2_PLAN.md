@@ -116,6 +116,14 @@ Phase 0 follow‑ups:
 - Draft/publish, version history, preview URL, per‑page SEO.
 - Navigation/menu editor (replaces Firestore `page_settings`).
 
+#### Phase 1 status (2026-12-07)
+Slice 1 done (frontend only, no backend changes):
+- [x] Section library v1 (12 sections): Hero (3 layouts), Announcement bar, Call to action (banner/boxed/image), Product grid (grid/carousel; all / category / hand‑picked), Category grid (tiles/circles, live categories), Image with text, Text, Features, Testimonials, FAQ (`<details>`), Image gallery, Spacer/divider.
+- [x] Custom Puck fields (`builder/fields/`): image upload (existing `/uploads`, or paste URL), link picker (pages / products / categories / custom URL; value stays a plain href), product picker (search, add, reorder, max 12), theme preset swatches. Fields get the storefront from `builder/editorContext.tsx`.
+- [x] Per‑page SEO: root fields `description`, `ogImage`, `noIndex`; `generateMetadata` in `app/storefront/[[...path]]/page.tsx` emits title, description, Open Graph/Twitter and robots for v2 pages.
+
+Slice 2 (needs backend): version history (`storefront_page_versions` + list/restore endpoints), preview URL for unpublished drafts (signed token), navigation/menu editor stored on the storefront (header + footer menus), rendered by a v2 header/footer.
+
 ### Phase 2 — Commerce core (3 weeks)
 - Backend: server cart API, checkout API, Stripe Connect PaymentIntent (on merchant connected account) + webhook → `SaleService.createSale`; Opay path.
 - Storefront: cart drawer, cart page, checkout flow, confirmation; client islands with React Query.

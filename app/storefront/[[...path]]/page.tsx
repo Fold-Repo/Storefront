@@ -14,10 +14,41 @@ import { API_BASE_URL, ENDPOINT } from '@/constants/api';
 import { getSharedFooterHtml } from '@/services/ai';
 import { catalogApi } from '@/builder/catalogApi';
 import { StorefrontV2Page } from '@/builder/StorefrontV2Page';
+import type { RootProps } from '@/builder/types';
+import type { Metadata } from 'next';
 
 interface StorefrontPageProps {
   params: {
     path: string[];
+  };
+}
+
+/**
+ * SEO for pages built with the v2 builder: title, description, share image and
+ * noindex come from the page's root fields. Legacy HTML pages keep their own tags.
+ * Uses the same cached requests as the page render, so it costs no extra API calls.
+ */
+export async function generateMetadata({ params }: StorefrontPageProps): Promise<Metadata> {
+  const { path } = await params;
+  const storefrontId = (await headers()).get('x-storefront-id');
+  if (!storefrontId) return {};
+  const pagePath = path && path.length > 0 ? `/${path.join('/')}` : '/';
+  const v2Page = await catalogApi.publishedPage(storefrontId, pagePath, { revalidate: 300 }).catch(() => null);
+  if (!v2Page) return {};
+  const storefront = await catalogApi.storefront(storefrontId, { revalidate: 300 }).catch(() => null);
+  const root = (v2Page.data.root?.props ?? {}) as RootProps;
+  const storeName = storefront?.name;
+  const pageTitle = root.title?.trim() || v2Page.title || storeName || undefined;
+  const title = pageTitle && storeName && pageTitle !== storeName ? `${pageTitle} | ${storeName}` : pageTitle;
+  const description = root.description?.trim() || undefined;
+  const images = root.ogImage ? [{ url: root.ogImage }] : storefront?.logo ? [{ url: storefront.logo }] : undefined;
+  return {
+    title: title ? { absolute: title } : undefined,
+    description,
+    openGraph: { title, description, siteName: storeName, images, type: 'website' },
+    twitter: { card: images ? 'summary_large_image' : 'summary', title, description },
+    robots: root.noIndex ? { index: false, follow: true } : undefined,
+    icons: storefront?.logo ? { icon: storefront.logo } : undefined,
   };
 }
 
