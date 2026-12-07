@@ -20,9 +20,18 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; storefront: StorefrontSummary; page: BuilderPageRecord | null; document: PageDocument };
 
+/** JSON with object keys sorted, so key order (Postgres jsonb reorders keys) never counts as a change. */
+function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 /** Page content + theme, without resolved catalog data: what "unsaved changes" compares. */
 function fingerprint(document: PageDocument): string {
-  return JSON.stringify({ page: pageForStorage(document), theme: themeOf(document) });
+  return stableStringify({ page: pageForStorage(document), theme: themeOf(document) });
 }
 
 function storefrontUrl(storefront: StorefrontSummary, path: string) {
