@@ -101,12 +101,15 @@ export function CheckoutForm({
   paymentMethods,
   storeName,
   accounts = false,
+  whatsappReceipts = false,
 }: {
   deliveryMethods: DeliveryMethod[];
   paymentMethods: PaymentMethod[];
   storeName: string;
   /** The store has shopper accounts: offer sign-in, prefill details, saved addresses. */
   accounts?: boolean;
+  /** Offer order updates on WhatsApp. */
+  whatsappReceipts?: boolean;
 }) {
   const ctx = useCart();
   const shopper = useShopper(accounts ? ctx?.storefrontKey : null);
@@ -114,6 +117,7 @@ export function CheckoutForm({
   // "new" or the index of a saved address.
   const [addressChoice, setAddressChoice] = useState<"new" | number>("new");
   const [saveAddress, setSaveAddress] = useState(true);
+  const [whatsapp, setWhatsapp] = useState(false);
   const [method, setMethod] = useState(deliveryMethods[0]?.id ?? "");
   const [payment, setPayment] = useState<PaymentMethod>(paymentMethods[0] ?? "manual");
   const [step, setStep] = useState<"placing" | "paying">("placing");
@@ -219,6 +223,7 @@ export function CheckoutForm({
           returnOrigin: window.location.origin,
           note: get("note") || undefined,
           saveAddress: Boolean(token && delivery?.requiresAddress && !saved && saveAddress),
+          whatsappUpdates: whatsappReceipts && whatsapp ? true : undefined,
         },
         token,
       );
@@ -295,18 +300,41 @@ export function CheckoutForm({
                 style={fieldStyle}
               />
             </Field>
-            <Field label="Phone (optional)">
+            <Field
+              label={whatsapp ? "Mobile number" : "Phone (optional)"}
+              hint={whatsapp ? "With your country code, for example +44 7700 900123." : undefined}
+            >
               <input
                 name="phone"
                 type="tel"
                 autoComplete="tel"
                 maxLength={30}
+                required={whatsapp}
+                pattern={whatsapp ? "\\+[0-9 \\(\\)\\-]{7,24}" : undefined}
+                title={whatsapp ? "Start with + and your country code" : undefined}
                 defaultValue={account?.phone ?? undefined}
                 className={inputClass}
                 style={fieldStyle}
               />
             </Field>
           </div>
+          {whatsappReceipts ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={whatsapp}
+                onChange={e => setWhatsapp(e.target.checked)}
+                className="mt-0.5"
+                style={{ accentColor: "var(--sf-primary)", colorScheme: "light" }}
+              />
+              <span>
+                Send me order updates on WhatsApp
+                <span className="block text-xs" style={{ color: "var(--sf-muted)" }}>
+                  {storeName} will message your mobile number about this order only.
+                </span>
+              </span>
+            </label>
+          ) : null}
         </section>
 
         <fieldset className="space-y-3">

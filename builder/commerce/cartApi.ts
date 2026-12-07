@@ -50,6 +50,8 @@ export interface CheckoutInput {
   returnOrigin?: string;
   /** Signed in: add the delivery address to the shopper's address book. */
   saveAddress?: boolean;
+  /** Send order updates on WhatsApp to customer.phone (needs a country code). */
+  whatsappUpdates?: boolean;
 }
 
 /** Either where to send the shopper to pay, or that the order is already paid. */

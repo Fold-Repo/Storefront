@@ -310,10 +310,18 @@ export interface StorefrontSummary {
   theme: ThemeSettings | null;
   /** Merchant only: theme being edited; becomes `theme` when a page is published. */
   themeDraft?: ThemeSettings | null;
+  /** Merchant only: order updates on WhatsApp. */
+  whatsapp?: WhatsAppSettings;
   /** Header and footer menus (live as soon as they are saved). Older APIs omit it. */
   navigation?: Navigation;
   /** Checkout options. Older APIs omit it. */
-  checkout?: { deliveryMethods: DeliveryMethod[]; paymentMethods: string[]; tax?: TaxSettings | null };
+  checkout?: {
+    deliveryMethods: DeliveryMethod[];
+    paymentMethods: string[];
+    tax?: TaxSettings | null;
+    /** The store sends order updates on WhatsApp to shoppers who ask at checkout. */
+    whatsappReceipts?: boolean;
+  };
   /** Shopper accounts are available. Older APIs omit it. */
   accounts?: boolean;
 }
@@ -410,4 +418,11 @@ export interface PageMeta {
   limit: number;
   total: number;
   pages: number;
+}
+
+/** Order receipts on WhatsApp, sent with the merchant's approved utility template. */
+export interface WhatsAppSettings {
+  receipts: boolean;
+  template: string | null;
+  language: string;
 }

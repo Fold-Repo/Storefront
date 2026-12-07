@@ -7,6 +7,7 @@ import { COUNTRY_CODES, countryName } from "../commerce/countries";
 import { apiErrorMessage, merchantApi } from "../merchantApi";
 import type { DeliveryMethod, DiscountCode, StorefrontSummary, TaxSettings } from "../types";
 import { button, card, fieldInput, primaryButton } from "./AdminShell";
+import { WhatsAppReceipts } from "./WhatsAppReceiptsAdmin";
 import { useAuth } from "@/contexts/AuthContext";
 
 const MAX_DELIVERY = 6;
@@ -60,6 +61,7 @@ export function CheckoutSettingsAdmin({
       <h1 className="text-2xl font-bold">Checkout settings</h1>
       <DeliveryAndTax storefront={storefront} onSaved={onSaved} />
       <Discounts storefront={storefront} />
+      <WhatsAppReceipts storefront={storefront} onSaved={onSaved} />
     </div>
   );
 }

@@ -23,6 +23,7 @@ import type {
   StorefrontSummary,
   TaxSettings,
   ThemeSettings,
+  WhatsAppSettings,
 } from "./types";
 
 export type DiscountInput = Partial<Omit<DiscountCode, "id" | "usedCount">>;
@@ -108,6 +109,10 @@ export const merchantApi = {
     if (input.deliveryMethods) body.delivery_methods = input.deliveryMethods;
     if (input.tax !== undefined) body.tax = input.tax ?? { rate: 0 };
     return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, body)).data.data;
+  },
+
+  async saveWhatsAppSettings(storefrontId: number, whatsapp: WhatsAppSettings) {
+    return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, { whatsapp })).data.data;
   },
 
   async listDiscounts(storefrontId: number) {

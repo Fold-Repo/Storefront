@@ -107,6 +107,7 @@ export async function renderShopPage(
           paymentMethods={paymentMethodsOf(storefront)}
           storeName={storefront.name}
           accounts={Boolean(storefront.accounts)}
+          whatsappReceipts={Boolean(storefront.checkout?.whatsappReceipts)}
         />,
       );
     case "order": {
