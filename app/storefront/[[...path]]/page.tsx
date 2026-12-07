@@ -12,15 +12,27 @@ import { injectDynamicData } from '@/lib/dataInjector';
 import { getPageSettingByRoute, getPageContent, getPageSettingsByStorefront, PageSetting } from '@/services/pageSettings';
 import { API_BASE_URL, ENDPOINT } from '@/constants/api';
 import { getSharedFooterHtml } from '@/services/ai';
-import { catalogApi } from '@/builder/catalogApi';
+import { PreviewLinkError, catalogApi } from '@/builder/catalogApi';
 import { StorefrontV2Page } from '@/builder/StorefrontV2Page';
-import type { RootProps } from '@/builder/types';
+import { EMPTY_NAVIGATION, type RootProps, type StoreChromeData, type StorefrontSummary } from '@/builder/types';
 import type { Metadata } from 'next';
 
 interface StorefrontPageProps {
-  params: {
+  params: Promise<{
     path: string[];
-  };
+  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** Draft preview token from `?preview=`, set by the builder's Preview button. */
+async function previewToken(searchParams: StorefrontPageProps['searchParams']): Promise<string | null> {
+  const value = (await searchParams)?.preview;
+  return typeof value === 'string' && value ? value : null;
+}
+
+function chromeOf(storefront: StorefrontSummary | null, navigation = storefront?.navigation): StoreChromeData | undefined {
+  if (!storefront) return undefined;
+  return { name: storefront.name, logo: storefront.logo, navigation: navigation ?? EMPTY_NAVIGATION };
 }
 
 /**
@@ -28,10 +40,12 @@ interface StorefrontPageProps {
  * noindex come from the page's root fields. Legacy HTML pages keep their own tags.
  * Uses the same cached requests as the page render, so it costs no extra API calls.
  */
-export async function generateMetadata({ params }: StorefrontPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: StorefrontPageProps): Promise<Metadata> {
   const { path } = await params;
   const storefrontId = (await headers()).get('x-storefront-id');
   if (!storefrontId) return {};
+  // Draft previews must never be indexed or shared as the real page.
+  if (await previewToken(searchParams)) return { title: 'Preview', robots: { index: false, follow: false } };
   const pagePath = path && path.length > 0 ? `/${path.join('/')}` : '/';
   const v2Page = await catalogApi.publishedPage(storefrontId, pagePath, { revalidate: 300 }).catch(() => null);
   if (!v2Page) return {};
@@ -52,7 +66,7 @@ export async function generateMetadata({ params }: StorefrontPageProps): Promise
   };
 }
 
-export default async function StorefrontPage({ params }: StorefrontPageProps) {
+export default async function StorefrontPage({ params, searchParams }: StorefrontPageProps) {
   const promisedParams = await params;
   const headersList = await headers();
   const storefrontId = headersList.get('x-storefront-id');
@@ -85,6 +99,32 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
     console.log('📄 Resolved page path:', { pagePath, rawPath: promisedParams.path });
   }
 
+  // Draft preview link from the builder: render the saved draft with the draft theme.
+  const token = await previewToken(searchParams);
+  const previewResult = token
+    ? await catalogApi.previewPage(storefrontId, pagePath, token).then(
+        page => ({ page, expired: false }),
+        error => {
+          if (!(error instanceof PreviewLinkError)) console.error('Storefront v2 preview failed:', error);
+          return { page: null, expired: error instanceof PreviewLinkError };
+        },
+      )
+    : null;
+  const previewExpired = previewResult?.expired ?? false;
+  const preview = previewResult?.page;
+  if (preview) {
+    const storefront = await catalogApi.storefront(storefrontId, { revalidate: 300 }).catch(() => null);
+    return (
+      <StorefrontV2Page
+        storefrontKey={storefrontId}
+        document={preview.data}
+        theme={preview.theme}
+        store={chromeOf(storefront, preview.navigation)}
+        preview={{}}
+      />
+    );
+  }
+
   // Storefront v2: a page published from the new builder wins over the legacy HTML site.
   // Cached for 5 min, but publishing clears the cache tag so changes show immediately.
   // Any backend error falls through to the legacy renderer so live stores keep working.
@@ -94,7 +134,15 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
   });
   if (v2Page) {
     const storefront = await catalogApi.storefront(storefrontId, { revalidate: 300 }).catch(() => null);
-    return <StorefrontV2Page storefrontKey={storefrontId} document={v2Page.data} theme={storefront?.theme ?? null} />;
+    return (
+      <StorefrontV2Page
+        storefrontKey={storefrontId}
+        document={v2Page.data}
+        theme={storefront?.theme ?? null}
+        store={chromeOf(storefront)}
+        preview={previewExpired ? { expired: true } : undefined}
+      />
+    );
   }
 
   // Load storefront configuration

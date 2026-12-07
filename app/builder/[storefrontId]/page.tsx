@@ -8,8 +8,10 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { STARTER_HOME, builderConfig, pageForStorage, themeOf, withTheme } from "@/builder/config";
 import { BuilderEditorProvider } from "@/builder/editorContext";
+import { HistoryDialog } from "@/builder/editor/HistoryDialog";
+import { MenuEditorDialog } from "@/builder/editor/MenuEditorDialog";
 import { apiErrorMessage, merchantApi } from "@/builder/merchantApi";
-import type { BuilderPageRecord, PageDocument, StorefrontSummary } from "@/builder/types";
+import { EMPTY_NAVIGATION, type BuilderMetadata, type BuilderPageRecord, type PageDocument, type StorefrontSummary } from "@/builder/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/useToast";
 
@@ -49,7 +51,10 @@ function BuilderEditor() {
   }, [flash]);
 
   const [state, setState] = useState<LoadState>({ status: "loading" });
-  const [busy, setBusy] = useState<"saving" | "publishing" | null>(null);
+  const [busy, setBusy] = useState<"saving" | "publishing" | "previewing" | null>(null);
+  const [dialog, setDialog] = useState<"history" | "menus" | null>(null);
+  // Puck reads `data` only on mount; bumping this remounts the editor (e.g. after a restore).
+  const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
   const latest = useRef<PageDocument | null>(null);
   // Fingerprint of the last saved document (without resolved catalog data).
@@ -93,9 +98,22 @@ function BuilderEditor() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
+  /** Clears the live-store cache so shoppers see a publish (or menu change) now, not after 5 minutes. */
+  const clearLiveCache = useCallback(
+    async (id: number) => {
+      const cleared = await fetch("/api/storefront-v2/revalidate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ storefrontId: id }),
+      }).then(r => r.ok, () => false);
+      if (!cleared) console.warn("Saved, but the live cache could not be cleared; the store refreshes within 5 minutes.");
+    },
+    [token],
+  );
+
   const save = useCallback(
-    async (publish: boolean) => {
-      if (state.status !== "ready" || !latest.current) return;
+    async (publish: boolean): Promise<boolean> => {
+      if (state.status !== "ready" || !latest.current) return false;
       setBusy(publish ? "publishing" : "saving");
       try {
         const title = (latest.current.root?.props as { title?: string } | undefined)?.title;
@@ -104,26 +122,65 @@ function BuilderEditor() {
         let page = await merchantApi.saveDraft(state.storefront.id, path, clean, title);
         if (publish) {
           page = await merchantApi.publish(state.storefront.id, path);
-          // Clear the live-store cache so shoppers see this version now.
-          const cleared = await fetch("/api/storefront-v2/revalidate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ storefrontId: state.storefront.id }),
-          }).then(r => r.ok, () => false);
-          if (!cleared) console.warn("Published, but the live cache could not be cleared; it refreshes within 5 minutes.");
+          await clearLiveCache(state.storefront.id);
         }
         savedFingerprint.current = fingerprint(latest.current);
         // After publish the draft theme is live too.
         setState({ ...state, page, storefront: publish ? { ...storefront, theme: storefront.themeDraft ?? storefront.theme } : storefront });
         setDirty(false);
         setFlash(publish ? "Published — your store is live" : "Draft saved");
+        return true;
       } catch (error) {
         showError(apiErrorMessage(error, publish ? "Publish failed" : "Save failed"));
+        return false;
       } finally {
         setBusy(null);
       }
     },
-    [state, path, token, showError],
+    [state, path, showError, clearLiveCache],
+  );
+
+  /** Saves unsaved edits, then opens the saved draft in a new tab through a signed preview link. */
+  const preview = useCallback(async () => {
+    if (state.status !== "ready") return;
+    // Open the tab now, inside the click, so popup blockers allow it; point it at the link once ready.
+    const tab = window.open("", "_blank");
+    try {
+      if (dirty && !(await save(false))) {
+        tab?.close();
+        return;
+      }
+      setBusy("previewing");
+      const { token: previewToken } = await merchantApi.createPreviewToken(state.storefront.id);
+      const url = `${storefrontUrl(state.storefront, path)}?preview=${encodeURIComponent(previewToken)}`;
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else {
+        window.location.assign(url);
+      }
+    } catch (error) {
+      tab?.close();
+      showError(apiErrorMessage(error, "Could not open a preview"));
+    } finally {
+      setBusy(null);
+    }
+  }, [state, dirty, save, path, showError]);
+
+  const onRestored = useCallback(
+    (page: BuilderPageRecord, version: number) => {
+      if (state.status !== "ready" || !page.draft) return;
+      // The theme belongs to the store, so keep the one being edited.
+      const document = withTheme(page.draft, themeOf(latest.current ?? state.document));
+      latest.current = document;
+      savedFingerprint.current = fingerprint(document);
+      setState({ ...state, page, document });
+      setDirty(false);
+      setEditorKey(k => k + 1);
+      setDialog(null);
+      setFlash(`Restored v${version} to draft`);
+    },
+    [state],
   );
 
   if (authLoading) {
@@ -164,6 +221,10 @@ function BuilderEditor() {
   }
 
   const { storefront, page, document } = state;
+  const metadata: BuilderMetadata = {
+    storefrontKey: storefront.handle,
+    store: { name: storefront.name, logo: storefront.logo, navigation: storefront.navigation ?? EMPTY_NAVIGATION },
+  };
   const themePending =
     Boolean(storefront.themeDraft) && JSON.stringify(storefront.themeDraft) !== JSON.stringify(storefront.theme);
   const status = dirty
@@ -178,9 +239,10 @@ function BuilderEditor() {
     <div className="h-screen">
       <BuilderEditorProvider value={{ storefrontId: storefront.id, storefrontKey: storefront.handle }}>
       <Puck
+        key={editorKey}
         config={builderConfig}
         data={document}
-        metadata={{ storefrontKey: storefront.handle }}
+        metadata={metadata}
         headerTitle={`${storefront.name} · ${path}`}
         onChange={data => {
           latest.current = data as PageDocument;
@@ -193,22 +255,37 @@ function BuilderEditor() {
               <span role="status" aria-live="polite" className={`mr-2 text-xs ${flash ? "font-semibold text-green-700" : "text-gray-500"}`}>
                 {flash ?? status}
               </span>
-              <Link href="/builder" className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
+              <Link href="/builder" className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
                 Exit
               </Link>
               <a
                 href={storefrontUrl(storefront, path)}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50"
+                className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50"
               >
                 View live
               </a>
+              <button type="button" onClick={() => setDialog("menus")} className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
+                Menus
+              </button>
+              <button type="button" onClick={() => setDialog("history")} className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
+                History
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={preview}
+                title="Open your saved draft in a new tab (unsaved changes are saved first)"
+                className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+              >
+                {busy === "previewing" ? "Opening…" : "Preview"}
+              </button>
               <button
                 type="button"
                 disabled={busy !== null}
                 onClick={() => save(false)}
-                className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+                className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
               >
                 {busy === "saving" ? "Saving…" : "Save draft"}
               </button>
@@ -216,12 +293,31 @@ function BuilderEditor() {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => save(true)}
-                className="rounded bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                className="whitespace-nowrap rounded bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {busy === "publishing" ? "Publishing…" : "Publish"}
               </button>
             </div>
           ),
+        }}
+      />
+      <HistoryDialog
+        open={dialog === "history"}
+        onClose={() => setDialog(null)}
+        storefrontId={storefront.id}
+        path={path}
+        hasUnsavedChanges={dirty}
+        onRestored={onRestored}
+      />
+      <MenuEditorDialog
+        open={dialog === "menus"}
+        onClose={() => setDialog(null)}
+        storefront={storefront}
+        onSaved={async saved => {
+          setState({ ...state, storefront: { ...storefront, navigation: saved.navigation } });
+          setDialog(null);
+          setFlash("Menus saved and live");
+          await clearLiveCache(storefront.id);
         }}
       />
       </BuilderEditorProvider>

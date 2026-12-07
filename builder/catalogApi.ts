@@ -4,7 +4,7 @@
  */
 
 import { API_BASE_URL } from "@/constants/api";
-import type { CatalogCategory, CatalogPage, CatalogProduct, PageDocument, StorefrontSummary } from "./types";
+import type { CatalogCategory, CatalogPage, CatalogProduct, PageDocument, PreviewPage, StorefrontSummary } from "./types";
 
 export class CatalogNotFoundError extends Error {}
 
@@ -26,6 +26,8 @@ function publicUrl(key: string, path: string, params?: Record<string, string | n
   return url.toString();
 }
 
+export class PreviewLinkError extends Error {}
+
 async function getJson<T>(url: string, { revalidate = 60, tags }: FetchOptions = {}): Promise<T> {
   const init: RequestInit & { next?: { revalidate: number | false; tags?: string[] } } =
     revalidate === 0 ? { cache: "no-store" } : { next: { revalidate, tags } };
@@ -36,6 +38,8 @@ async function getJson<T>(url: string, { revalidate = 60, tags }: FetchOptions =
   }
   const res = await fetch(url, init);
   if (res.status === 404) throw new CatalogNotFoundError(url);
+  // Only the preview endpoint answers 403; keep the token-bearing URL out of the message.
+  if (res.status === 403) throw new PreviewLinkError("Preview link is invalid or has expired");
   if (!res.ok) throw new Error(`Storefront API ${res.status} for ${url}`);
   return res.json() as Promise<T>;
 }
@@ -74,6 +78,19 @@ export const catalogApi = {
         { tags: [storefrontCacheTag(key)], ...opts },
       );
       return res.data;
+    } catch (error) {
+      if (error instanceof CatalogNotFoundError) return null;
+      throw error;
+    }
+  },
+
+  /**
+   * Saved draft of a page for a preview link, never cached. Returns null when the page
+   * has no draft; throws PreviewLinkError when the token is invalid or expired.
+   */
+  async previewPage(key: string, path: string, token: string) {
+    try {
+      return (await getJson<{ data: PreviewPage }>(publicUrl(key, "/preview", { path, token }), { revalidate: 0 })).data;
     } catch (error) {
       if (error instanceof CatalogNotFoundError) return null;
       throw error;

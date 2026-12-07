@@ -46,10 +46,51 @@ export interface RootProps {
 
 export type PageDocument = Data<Record<string, Record<string, unknown>>, RootProps>;
 
-/** Passed to every resolveData call (editor and server). */
+/** Passed to every resolveData call and render (editor and server). */
 export interface BuilderMetadata {
   /** Storefront handle (subdomain) or custom domain used by the public API. */
   storefrontKey: string;
+  /** Store header/footer data; the page root renders the header and footer from it. */
+  store?: StoreChromeData;
+}
+
+export interface StoreChromeData {
+  name: string;
+  logo: string | null;
+  navigation: Navigation;
+}
+
+/** A menu link. Top-level items may have one level of children (then href is optional). */
+export interface MenuItem {
+  label: string;
+  href?: string;
+  children?: MenuItem[];
+}
+
+export interface Navigation {
+  header: MenuItem[];
+  footer: MenuItem[];
+}
+
+export const EMPTY_NAVIGATION: Navigation = { header: [], footer: [] };
+
+/** A published snapshot of a page (version history). */
+export interface PageVersion {
+  version: number;
+  title: string | null;
+  publishedAt: string | null;
+  /** The version shoppers see now. */
+  isLive: boolean;
+}
+
+/** Draft page served to a preview link. */
+export interface PreviewPage {
+  path: string;
+  title: string | null;
+  version: number;
+  data: PageDocument;
+  theme: ThemeSettings | null;
+  navigation: Navigation;
 }
 
 export interface CatalogImage {
@@ -95,6 +136,8 @@ export interface StorefrontSummary {
   theme: ThemeSettings | null;
   /** Merchant only: theme being edited; becomes `theme` when a page is published. */
   themeDraft?: ThemeSettings | null;
+  /** Header and footer menus (live as soon as they are saved). Older APIs omit it. */
+  navigation?: Navigation;
 }
 
 export interface BuilderPageRecord {

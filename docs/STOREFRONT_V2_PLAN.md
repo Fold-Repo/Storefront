@@ -122,7 +122,12 @@ Slice 1 done (frontend only, no backend changes):
 - [x] Custom Puck fields (`builder/fields/`): image upload (existing `/uploads`, or paste URL), link picker (pages / products / categories / custom URL; value stays a plain href), product picker (search, add, reorder, max 12), theme preset swatches. Fields get the storefront from `builder/editorContext.tsx`.
 - [x] Per‑page SEO: root fields `description`, `ogImage`, `noIndex`; `generateMetadata` in `app/storefront/[[...path]]/page.tsx` emits title, description, Open Graph/Twitter and robots for v2 pages.
 
-Slice 2 (needs backend): version history (`storefront_page_versions` + list/restore endpoints), preview URL for unpublished drafts (signed token), navigation/menu editor stored on the storefront (header + footer menus), rendered by a v2 header/footer.
+Slice 2 done (backend + builder):
+- [x] Version history: every publish is stored in `storefront_page_versions` (newest 30 kept per page). `GET /storefronts/:id/pages/versions?path=` lists them; `POST …/pages/versions/:version/restore?path=` copies a version into the **draft** (nothing goes live until Publish). Builder: **History** dialog.
+- [x] Draft preview links: `POST /storefronts/:id/preview-token` returns an HMAC‑signed token (24 h, stateless, signed with `STOREFRONT_PREVIEW_SECRET`; previews are off when it is unset). `GET /public/storefront/:key/preview?path=&token=` serves the draft + draft theme with `Cache-Control: private, no-store`. The storefront renders `?preview=<token>` with a banner and `noindex`; an invalid/expired token shows the live page with a notice. Builder: **Preview** saves unsaved edits first, then opens the link.
+- [x] Navigation menus: `PATCH /storefronts/:id { navigation: { header, footer } }`, stored in `storefronts.settings.navigation`, validated (one level of sub‑items; header ≤ 12, footer ≤ 8, ≤ 12 children; safe links only) and live on save (the builder clears the store cache). Public `GET /public/storefront/:key` returns `navigation`. Builder: **Menus** dialog (uses the link picker). v2 pages now render a store header (dropdowns + mobile menu via `<details>`, no client JS) and footer (columns from items with sub‑items) from the page root, in the editor and on the live store.
+
+Deploy notes: run the `20261207130000_create_storefront_page_versions` migration and set `STOREFRONT_PREVIEW_SECRET` on the backend. Pages published before this have no history until their next publish. Menus replace Firestore `page_settings` for v2 pages only; legacy HTML sites still use `page_settings`.
 
 ### Phase 2 — Commerce core (3 weeks)
 - Backend: server cart API, checkout API, Stripe Connect PaymentIntent (on merchant connected account) + webhook → `SaleService.createSale`; Opay path.

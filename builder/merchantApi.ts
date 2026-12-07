@@ -5,7 +5,7 @@
 
 import { isAxiosError } from "axios";
 import apiClient from "@/lib/apiClient";
-import type { BuilderPageRecord, PageDocument, StorefrontSummary, ThemeSettings } from "./types";
+import type { BuilderPageRecord, Navigation, PageDocument, PageVersion, StorefrontSummary, ThemeSettings } from "./types";
 
 type Envelope<T> = { data: T };
 
@@ -47,6 +47,33 @@ export const merchantApi = {
     return (
       await apiClient.post<Envelope<BuilderPageRecord>>(`/storefronts/${storefrontId}/pages/publish`, {}, { params: { path } })
     ).data.data;
+  },
+
+  /** Published versions of a page, newest first. */
+  async listVersions(storefrontId: number, path: string) {
+    return (await apiClient.get<Envelope<PageVersion[]>>(`/storefronts/${storefrontId}/pages/versions`, { params: { path } })).data.data;
+  },
+
+  /** Copies a published version into the draft (it is not published). Returns the page with its new draft. */
+  async restoreVersion(storefrontId: number, path: string, version: number) {
+    return (
+      await apiClient.post<Envelope<BuilderPageRecord>>(
+        `/storefronts/${storefrontId}/pages/versions/${version}/restore`,
+        {},
+        { params: { path } },
+      )
+    ).data.data;
+  },
+
+  /** Token for a draft preview link (valid 24 hours). */
+  async createPreviewToken(storefrontId: number) {
+    return (await apiClient.post<Envelope<{ token: string; expiresAt: string }>>(`/storefronts/${storefrontId}/preview-token`, {})).data
+      .data;
+  },
+
+  /** Saves the header and footer menus; they are live at once. */
+  async saveNavigation(storefrontId: number, navigation: Navigation) {
+    return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, { navigation })).data.data;
   },
 };
 
