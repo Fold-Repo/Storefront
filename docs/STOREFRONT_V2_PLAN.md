@@ -181,6 +181,38 @@ Deploy notes (slice 2): run `20261207150000_add_storefront_order_payments`; in S
 - Order emails (existing `EmailQueue`) + WhatsApp receipts (existing WhatsApp services).
 - Merchant dashboard: online orders list, fulfilment status, refunds (existing `RefundService`).
 
+#### Phase 3 status (2026-12-08)
+Built on branch `feat/storefront-v2-phase0` in both repos, committed locally only (not pushed). Migrations were run on the local database only.
+
+Slice 1 done (shopper accounts):
+- [x] `storefront_customers` (one account per store and email, bcrypt password, saved addresses as JSON, `token_version`), `storefront_orders.customer_id`.
+- [x] Shopper JWTs with their own audience (`storefront-shopper`) and secret (`STOREFRONT_SHOPPER_SECRET`, or one derived from `JWT_SECRET`), tied to the store and to `token_version` so "sign out everywhere", a password change or a reset ends old sessions.
+- [x] `/public/storefront/:key/account/*`: register, login, me, profile, password, sign out everywhere, addresses (up to 10, one default), orders (paged), forgot/reset password (signed one-hour link that works once), delete account (orders are kept, unlinked). Login, register and reset are rate limited (`STOREFRONT_AUTH_RATE_LIMIT`, default 30 per 10 minutes) and lock an email after repeated wrong passwords.
+- [x] Checkout links the order to a signed-in shopper and can save the address to the account.
+- [x] Storefront: account link in the header, `/account` (sign in, register, forgot password; orders, addresses, details, password, sessions, delete) and `/account/reset`; checkout fills in the account's details and offers saved addresses. Only shown when the store has accounts on (the API reports `accounts: true`).
+- Migration: `20261208100000_create_storefront_customers`.
+
+Slice 2 done (refunds of online orders):
+- [x] `storefront_order_refunds` and `storefront_orders.refunded_total`. Merchant `GET/POST /storefronts/:id/orders/:orderId/refunds { items?, amount?, restock?, reason? }`: refund chosen items and/or an amount, up to what is left. The amount is reserved atomically before the provider is called and released if the refund fails.
+- [x] Card orders are refunded through Stripe (Connect account, idempotency key per refund); pay-on-delivery orders are recorded as refunded outside the system (cash).
+- [x] Each refund is recorded in the POS as a sale return (`sale_returns`, `sale_return_items`, a completed `refunds` row) with optional restock (product or variant stock, `inventory_ledger` row `SALE_RETURN`).
+- [x] Shopper email "refunded"; orders show "Refunded"/"Partly refunded" in the builder, order page and account. A fully refunded order can be cancelled.
+- [x] Builder: refunds panel on the order (items, restock, amount, reason, history).
+- Migration: `20261208110000_create_storefront_order_refunds`.
+
+Slice 3 done (WhatsApp receipts):
+- [x] Shoppers tick "Send me order updates on WhatsApp" at checkout (needs a mobile number with country code); stored as `storefront_orders.whatsapp_opt_in`.
+- [x] Updates for placed, paid, shipped/ready, cancelled and refunded go through the existing `WhatsAppMessageService.sendTemplateMessage`, from the business's active `whatsapp_numbers` row, alongside the order emails. A failure is logged and never fails the order.
+- [x] Merchant: `PATCH /storefronts/:id { whatsapp: { receipts, template, language } }`; turning it on needs a template name and a connected number. Builder Checkout settings has a WhatsApp section showing the template body to create: `Hi {{1}}, an update on your {{3}} order #{{2}} ({{4}}): {{5}}`.
+- Migration: `20261208120000_add_storefront_order_whatsapp_opt_in`.
+
+Deploy notes (phase 3): run the three migrations above in order (`knex migrate:up <file>` each, not `migrate:latest`); set `STOREFRONT_SHOPPER_SECRET` (a long random value) and, if needed, `STOREFRONT_AUTH_RATE_LIMIT`; for WhatsApp, each merchant creates and gets approval for a **Utility** template in WhatsApp Manager with the body above before turning it on.
+
+Not done / limits:
+- No email verification for shopper accounts; shopper tokens are kept in localStorage (same as the cart token).
+- No Stripe refund webhook: a refund Stripe reports as pending stays pending in the list. No retry for a refund that reached Stripe but failed to record in the POS (`pos_error` is stored).
+- WhatsApp: messages are charged per Meta's pricing, and the opt-in wording and template category should be checked against Meta's current rules before launch; no delivery status or reply handling for these messages.
+
 ### Phase 4 — Templates & AI (2 weeks)
 - Store template gallery per niche (fashion, food, electronics, beauty…), "apply template" with data mapping.
 - AI generator v2: wizard → Claude outputs **page JSON + theme tokens** validated against the component registry (no raw HTML).
