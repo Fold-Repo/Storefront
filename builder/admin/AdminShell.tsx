@@ -6,10 +6,10 @@ import { apiErrorMessage, merchantApi } from "../merchantApi";
 import type { StorefrontSummary } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
 
-type Tab = "orders" | "checkout";
+type Tab = "products" | "categories" | "orders" | "checkout";
 
 /**
- * Frame for a storefront's merchant pages (orders, checkout settings): sign-in
+ * Frame for a storefront's merchant pages (products, categories, orders, checkout settings): sign-in
  * check, loads the storefront, tabs. Always light, like the rest of the builder.
  */
 export function AdminShell({
@@ -46,6 +46,8 @@ export function AdminShell({
 
   const tabs: { id: Tab | "editor"; label: string; href: string }[] = [
     { id: "editor", label: "Pages", href: `/builder/${storefrontId}?path=/` },
+    { id: "products", label: "Products", href: `/builder/${storefrontId}/products` },
+    { id: "categories", label: "Categories", href: `/builder/${storefrontId}/categories` },
     { id: "orders", label: "Orders", href: `/builder/${storefrontId}/orders` },
     { id: "checkout", label: "Checkout settings", href: `/builder/${storefrontId}/checkout` },
   ];

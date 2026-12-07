@@ -165,6 +165,13 @@ Slice 3 done (checkout pricing, merchant pages, order emails):
 - Migration: `20261207160000_add_storefront_discounts_and_tax`.
 - Not done: **Opay** (still blocked: the live provider can't initialise payments), refunds, per-country tax rates, codes limited to products or one use per customer.
 
+Catalog management in the builder (no migration):
+- [x] Builder **Products** tab: list every product of the business (live and hidden) with search, category and visibility filters, price, stock and status; add and edit Simple products (name, price, category, stock or "not tracked", SKU, description, up to 8 images, show on store); hide/show in one click. Products with variants (made in the POS) can be renamed, re-described, re-categorised, re-imaged or hidden here; their variant prices and stock show read-only and are changed in the POS.
+- [x] Builder **Categories** tab: add, rename, set an image, delete (only when no product, hidden ones included, uses it). Names are unique per business, case-insensitive.
+- [x] Backend `GET/POST /storefronts/:id/catalog/products`, `GET/PATCH …/catalog/products/:productId`, `GET/POST /storefronts/:id/catalog/categories`, `PATCH/DELETE …/catalog/categories/:categoryId` (`CatalogAdminService`). They write the POS tables (`products`, `product_images`, `categories`), so the POS sees the same catalog. Nothing is deleted: hiding sets `status = inactive`, which also hides it in the POS, as the POS's own status does.
+- [x] Store catalog fetches carry the store cache tag, so saving a product or category clears the live store cache and the change shows on the next page view.
+- Not done: creating products with variants in the builder, brands and units, per-store stock (online orders use `quantity_limit`).
+
 Deploy notes (slice 2): run `20261207150000_add_storefront_order_payments`; in Stripe add a **Connect** webhook endpoint for `/api/v1/webhooks/storefront/stripe` and set `STOREFRONT_STRIPE_WEBHOOK_SECRET`; set `STOREFRONT_ROOT_DOMAINS` to the stores' root domain(s). Never set `STOREFRONT_DEV_PAYMENTS` in production.
 
 ### Phase 3 — Customers & ops (2 weeks)

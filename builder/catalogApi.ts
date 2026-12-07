@@ -20,11 +20,16 @@ export class CatalogNotFoundError extends Error {}
 type FetchOptions = { revalidate?: number | false; tags?: string[] };
 
 /**
- * Cache tag for everything that changes when a merchant publishes (pages, theme).
- * Cleared by POST /api/storefront-v2/revalidate right after publishing.
+ * Cache tag for everything that changes when a merchant publishes (pages, theme) or
+ * edits products and categories. Cleared by POST /api/storefront-v2/revalidate.
  */
 export function storefrontCacheTag(key: string): string {
   return `storefront:${key.toLowerCase().replace(/:\d+$/, "")}`;
+}
+
+/** Catalog reads carry the store's cache tag, so builder edits show without waiting for the cache window. */
+function tagged(key: string, opts?: FetchOptions): FetchOptions {
+  return { ...opts, tags: [storefrontCacheTag(key), ...(opts?.tags ?? [])] };
 }
 
 function publicUrl(key: string, path: string, params?: Record<string, string | number | undefined | null>) {
@@ -69,16 +74,16 @@ export const catalogApi = {
   },
 
   async products(key: string, query: ProductQuery = {}, opts?: FetchOptions) {
-    const { data, meta } = await getJson<CatalogPage<CatalogProduct>>(publicUrl(key, "/products", { ...query }), opts);
+    const { data, meta } = await getJson<CatalogPage<CatalogProduct>>(publicUrl(key, "/products", { ...query }), tagged(key, opts));
     return { data, meta };
   },
 
   async product(key: string, slug: string, opts?: FetchOptions) {
-    return (await getJson<{ data: CatalogProductDetail }>(publicUrl(key, `/products/${encodeURIComponent(slug)}`), opts)).data;
+    return (await getJson<{ data: CatalogProductDetail }>(publicUrl(key, `/products/${encodeURIComponent(slug)}`), tagged(key, opts))).data;
   },
 
   async categories(key: string, opts?: FetchOptions) {
-    return (await getJson<{ data: CatalogCategory[] }>(publicUrl(key, "/categories"), opts)).data;
+    return (await getJson<{ data: CatalogCategory[] }>(publicUrl(key, "/categories"), tagged(key, opts))).data;
   },
 
   /** Published builder page, or null when the storefront has none for this path. */
@@ -114,7 +119,7 @@ export const catalogApi = {
   /** Category by slug, or null. */
   async category(key: string, slug: string, opts?: FetchOptions) {
     try {
-      return (await getJson<{ data: CatalogCategory }>(publicUrl(key, `/categories/${encodeURIComponent(slug)}`), opts)).data;
+      return (await getJson<{ data: CatalogCategory }>(publicUrl(key, `/categories/${encodeURIComponent(slug)}`), tagged(key, opts))).data;
     } catch (error) {
       if (error instanceof CatalogNotFoundError) return null;
       throw error;

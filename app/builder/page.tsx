@@ -78,6 +78,9 @@ export default function BuilderHome() {
                 </p>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
+                <Link href={`/builder/${s.id}/products`} className="rounded border px-3 py-2 text-sm hover:bg-gray-50">
+                  Products
+                </Link>
                 <Link href={`/builder/${s.id}/orders`} className="rounded border px-3 py-2 text-sm hover:bg-gray-50">
                   Orders
                 </Link>

@@ -105,13 +105,7 @@ function DeliveryAndTax({ storefront, onSaved }: { storefront: StorefrontSummary
         : null;
       const saved = await merchantApi.saveCheckoutSettings(storefront.id, { deliveryMethods, tax: taxSettings });
       // The live store caches its settings; clear it so checkout shows the change now.
-      if (token) {
-        await fetch("/api/storefront-v2/revalidate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ storefrontId: storefront.id }),
-        }).catch(() => undefined);
-      }
+      await merchantApi.refreshLiveStore(storefront.id, token);
       onSaved(saved);
       setRows((saved.checkout?.deliveryMethods ?? deliveryMethods).map(toDraft));
       setMessage({ ok: true, text: "Saved. Your store uses these at checkout straight away." });

@@ -306,3 +306,49 @@ export interface BuilderPageRecord {
   hasUnpublishedChanges: boolean;
   draft?: PageDocument;
 }
+
+// ---------- Catalog management (builder) ----------
+
+export type ProductStatus = "active" | "inactive";
+
+/** Merchant view of a product: hidden products, stock and status included. */
+export interface AdminProduct {
+  id: number;
+  slug: string;
+  name: string;
+  type: "simple" | "variation";
+  status: ProductStatus;
+  price: number | null;
+  priceRange: { min: number | null; max: number | null };
+  /** null when stock is not tracked. */
+  stock: number | null;
+  sku: string | null;
+  description: string;
+  category: { id: number; name: string | null } | null;
+  image: string | null;
+  images: string[];
+  /** Variants are managed in the POS; shown read-only. */
+  variants: { id: number; name: string; price: number | null; stock: number | null }[];
+}
+
+export interface AdminProductInput {
+  name?: string;
+  price?: number;
+  categoryId?: number;
+  stock?: number | null;
+  sku?: string | null;
+  description?: string | null;
+  status?: ProductStatus;
+  images?: string[];
+}
+
+export interface AdminCategory extends CatalogCategory {
+  productCount: number;
+}
+
+export interface PageMeta {
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
+}

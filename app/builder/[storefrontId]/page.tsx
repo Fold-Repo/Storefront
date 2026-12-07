@@ -1,5 +1,6 @@
 "use client";
 
+import { storefrontUrl } from "@/builder/storefrontUrl";
 import { Puck } from "@puckeditor/core";
 // no-external: avoids Puck's CDN font, which the app CSP blocks.
 import "@puckeditor/core/no-external.css";
@@ -32,15 +33,6 @@ function stableStringify(value: unknown): string {
 /** Page content + theme, without resolved catalog data: what "unsaved changes" compares. */
 function fingerprint(document: PageDocument): string {
   return stableStringify({ page: pageForStorage(document), theme: themeOf(document) });
-}
-
-function storefrontUrl(storefront: StorefrontSummary, path: string) {
-  if (storefront.customDomain) return `https://${storefront.customDomain}${path}`;
-  if (typeof window !== "undefined" && window.location.hostname === "localhost") {
-    return `http://${storefront.handle}.localhost:${window.location.port || 3000}${path}`;
-  }
-  const domain = process.env.NEXT_PUBLIC_STOREFRONT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || "dfoldlab.co.uk";
-  return `https://${storefront.handle}.${domain}${path}`;
 }
 
 function BuilderEditor() {

@@ -6,6 +6,9 @@
 import { isAxiosError } from "axios";
 import apiClient from "@/lib/apiClient";
 import type {
+  AdminCategory,
+  AdminProduct,
+  AdminProductInput,
   BuilderPageRecord,
   DeliveryMethod,
   DiscountCode,
@@ -13,6 +16,8 @@ import type {
   Navigation,
   OrderStatus,
   PageDocument,
+  PageMeta,
+  ProductStatus,
   PageVersion,
   StorefrontSummary,
   TaxSettings,
@@ -118,6 +123,54 @@ export const merchantApi = {
 
   async deleteDiscount(storefrontId: number, id: number) {
     await apiClient.delete(`/storefronts/${storefrontId}/discounts/${id}`);
+  },
+
+  // ---------- Products & categories ----------
+
+  async listProducts(storefrontId: number, query: { q?: string; category?: number; status?: ProductStatus; page?: number } = {}) {
+    return (
+      await apiClient.get<Envelope<{ products: AdminProduct[]; meta: PageMeta }>>(`/storefronts/${storefrontId}/catalog/products`, {
+        params: query,
+      })
+    ).data.data;
+  },
+
+  async getProduct(storefrontId: number, id: number) {
+    return (await apiClient.get<Envelope<AdminProduct>>(`/storefronts/${storefrontId}/catalog/products/${id}`)).data.data;
+  },
+
+  async createProduct(storefrontId: number, input: AdminProductInput) {
+    return (await apiClient.post<Envelope<AdminProduct>>(`/storefronts/${storefrontId}/catalog/products`, input)).data.data;
+  },
+
+  async updateProduct(storefrontId: number, id: number, input: AdminProductInput) {
+    return (await apiClient.patch<Envelope<AdminProduct>>(`/storefronts/${storefrontId}/catalog/products/${id}`, input)).data.data;
+  },
+
+  async listCategories(storefrontId: number) {
+    return (await apiClient.get<Envelope<AdminCategory[]>>(`/storefronts/${storefrontId}/catalog/categories`)).data.data;
+  },
+
+  async createCategory(storefrontId: number, input: { name: string; image?: string | null }) {
+    return (await apiClient.post<Envelope<AdminCategory>>(`/storefronts/${storefrontId}/catalog/categories`, input)).data.data;
+  },
+
+  async updateCategory(storefrontId: number, id: number, input: { name?: string; image?: string | null }) {
+    return (await apiClient.patch<Envelope<AdminCategory>>(`/storefronts/${storefrontId}/catalog/categories/${id}`, input)).data.data;
+  },
+
+  async deleteCategory(storefrontId: number, id: number) {
+    await apiClient.delete(`/storefronts/${storefrontId}/catalog/categories/${id}`);
+  },
+
+  /** Drops the live store's cached pages and catalog so changes show on the next visit. */
+  async refreshLiveStore(storefrontId: number, token: string | null | undefined) {
+    if (!token) return;
+    await fetch("/api/storefront-v2/revalidate", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ storefrontId }),
+    }).catch(() => undefined);
   },
 
   // ---------- Online orders ----------
