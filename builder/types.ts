@@ -119,6 +119,85 @@ export interface CatalogProduct {
   brand: string | null;
 }
 
+export interface CatalogVariant {
+  id: number;
+  /** e.g. "Size: M" */
+  name: string;
+  option: { type: string | null; value: string | null };
+  sku: string | null;
+  price: number | null;
+  /** null when stock is not tracked. */
+  inStock: boolean | null;
+}
+
+/** Product detail (GET /products/:slug). */
+export interface CatalogProductDetail extends CatalogProduct {
+  description: string;
+  sku: string | null;
+  variants: CatalogVariant[];
+}
+
+export type CartLineProblem = "unavailable" | "choose_option" | "out_of_stock" | "insufficient_stock" | "no_price";
+
+export interface CartLine {
+  productId: number;
+  variantId: number | null;
+  quantity: number;
+  slug: string | null;
+  name: string;
+  variantName: string | null;
+  sku: string | null;
+  image: string | null;
+  unitPrice: number | null;
+  lineTotal: number | null;
+  /** Units in stock, or null when stock is not tracked. */
+  available: number | null;
+  problem: CartLineProblem | null;
+}
+
+/** Server cart, always priced from the live catalog. */
+export interface Cart {
+  token: string;
+  currency: string | null;
+  lines: CartLine[];
+  itemCount: number;
+  subtotal: number;
+  canCheckout: boolean;
+}
+
+export interface DeliveryMethod {
+  id: string;
+  label: string;
+  price: number;
+  requiresAddress: boolean;
+}
+
+export interface Address {
+  line1: string;
+  line2?: string;
+  city: string;
+  postcode?: string;
+  country: string;
+}
+
+export interface StorefrontOrder {
+  token: string;
+  number: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  currency: string | null;
+  lines: Omit<CartLine, "available" | "problem">[];
+  subtotal: number;
+  shipping: number;
+  total: number;
+  customer: { name: string; email: string; phone: string | null };
+  shippingAddress: Address | null;
+  deliveryMethod: DeliveryMethod;
+  note: string | null;
+  createdAt: string | null;
+}
+
 export interface CatalogPage<T> {
   data: T[];
   meta: { page: number; limit: number; total: number; pages: number };
@@ -138,6 +217,8 @@ export interface StorefrontSummary {
   themeDraft?: ThemeSettings | null;
   /** Header and footer menus (live as soon as they are saved). Older APIs omit it. */
   navigation?: Navigation;
+  /** Checkout options. Older APIs omit it. */
+  checkout?: { deliveryMethods: DeliveryMethod[]; paymentMethods: string[] };
 }
 
 export interface BuilderPageRecord {

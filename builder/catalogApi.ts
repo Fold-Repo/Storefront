@@ -4,7 +4,16 @@
  */
 
 import { API_BASE_URL } from "@/constants/api";
-import type { CatalogCategory, CatalogPage, CatalogProduct, PageDocument, PreviewPage, StorefrontSummary } from "./types";
+import type {
+  CatalogCategory,
+  CatalogPage,
+  CatalogProduct,
+  CatalogProductDetail,
+  PageDocument,
+  PreviewPage,
+  StorefrontOrder,
+  StorefrontSummary,
+} from "./types";
 
 export class CatalogNotFoundError extends Error {}
 
@@ -40,7 +49,7 @@ async function getJson<T>(url: string, { revalidate = 60, tags }: FetchOptions =
   if (res.status === 404) throw new CatalogNotFoundError(url);
   // Only the preview endpoint answers 403; keep the token-bearing URL out of the message.
   if (res.status === 403) throw new PreviewLinkError("Preview link is invalid or has expired");
-  if (!res.ok) throw new Error(`Storefront API ${res.status} for ${url}`);
+  if (!res.ok) throw Object.assign(new Error(`Storefront API ${res.status} for ${url}`), { status: res.status });
   return res.json() as Promise<T>;
 }
 
@@ -51,6 +60,8 @@ export interface ProductQuery {
   page?: number;
   limit?: number;
 }
+
+export { publicUrl };
 
 export const catalogApi = {
   async storefront(key: string, opts?: FetchOptions) {
@@ -63,7 +74,7 @@ export const catalogApi = {
   },
 
   async product(key: string, slug: string, opts?: FetchOptions) {
-    return (await getJson<{ data: CatalogProduct }>(publicUrl(key, `/products/${encodeURIComponent(slug)}`), opts)).data;
+    return (await getJson<{ data: CatalogProductDetail }>(publicUrl(key, `/products/${encodeURIComponent(slug)}`), opts)).data;
   },
 
   async categories(key: string, opts?: FetchOptions) {
@@ -78,6 +89,28 @@ export const catalogApi = {
         { tags: [storefrontCacheTag(key)], ...opts },
       );
       return res.data;
+    } catch (error) {
+      if (error instanceof CatalogNotFoundError) return null;
+      // 400 = not a valid page path (e.g. /orders/<token>), so there can be no builder page there.
+      if ((error as { status?: number }).status === 400) return null;
+      throw error;
+    }
+  },
+
+  /** Order confirmation for whoever holds the order link; null when not found. Never cached. */
+  async order(key: string, token: string) {
+    try {
+      return (await getJson<{ data: StorefrontOrder }>(publicUrl(key, `/orders/${encodeURIComponent(token)}`), { revalidate: 0 })).data;
+    } catch (error) {
+      if (error instanceof CatalogNotFoundError) return null;
+      throw error;
+    }
+  },
+
+  /** Category by slug, or null. */
+  async category(key: string, slug: string, opts?: FetchOptions) {
+    try {
+      return (await getJson<{ data: CatalogCategory }>(publicUrl(key, `/categories/${encodeURIComponent(slug)}`), opts)).data;
     } catch (error) {
       if (error instanceof CatalogNotFoundError) return null;
       throw error;

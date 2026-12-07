@@ -134,6 +134,18 @@ Deploy notes: run the `20261207130000_create_storefront_page_versions` migration
 - Storefront: cart drawer, cart page, checkout flow, confirmation; client islands with React Query.
 - Stock checks/reservation, shipping methods (flat/zone), tax setting, discount codes.
 
+#### Phase 2 status (2026-12-07)
+Slice 1 done (server cart, shop pages, checkout with manual payment):
+- [x] Server cart: `POST /public/storefront/:key/cart` (create, optional items) · `GET …/cart/:token` · `POST …/cart/:token/items` (add) · `PUT …/cart/:token/items` (set; 0 removes). Carts live in `storefront_carts` (random token kept in the browser's localStorage, 30‑day expiry). Every read re‑prices from the live catalog; lines report problems (`unavailable`, `choose_option`, `out_of_stock`, `insufficient_stock`, `no_price`) and checkout is blocked until they are fixed. Prices and stock never come from the browser.
+- [x] Checkout: `POST …/checkout` (contact, delivery option, address when the option needs one) re‑prices the cart, snapshots the lines into `storefront_orders` and empties the cart; `GET …/orders/:token` is the shopper's confirmation link. All cart/order responses are `private, no-store`.
+- [x] Merchant: `GET /storefronts/:id/orders` (paged list); delivery options via `PATCH /storefronts/:id { delivery_methods: [{ id, label, price, requiresAddress }] }` (defaults: Delivery, Collect in store, both free). The public storefront response includes `checkout.deliveryMethods`.
+- [x] Storefront (v2 stores, i.e. with a published builder home page): built‑in `/products` (category chips, search, sort, pagination), `/products/:slug` (gallery, variant picker, add to cart), `/cart`, `/checkout`, `/orders/:token`; a builder page at the same path wins. Header cart button + cart drawer on every v2 page. Cart, checkout and order pages are `noindex`.
+- Migration: `20261207140000_create_storefront_carts_and_orders`.
+- Limits of this slice: payment is **manual** (pay on delivery/collection; the merchant confirms). Stock is checked but **not decremented or reserved**, and orders do not create POS sales yet.
+
+Slice 2: Stripe Connect PaymentIntent (merchant's connected account) + Opay, payment webhook → mark order paid → `SaleService.createSale` (stock decrement, `sale_id` on the order).
+Slice 3: discount codes, delivery zones, tax; merchant dashboard UI for online orders and delivery options; order emails.
+
 ### Phase 3 — Customers & ops (2 weeks)
 - Shopper accounts (separate JWT audience), order history, address book.
 - Order emails (existing `EmailQueue`) + WhatsApp receipts (existing WhatsApp services).

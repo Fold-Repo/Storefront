@@ -5,6 +5,7 @@
  */
 
 import { Render, resolveAllData } from "@puckeditor/core";
+import { CartProvider } from "./commerce/CartProvider";
 import { builderConfig, withTheme } from "./config";
 import type { BuilderMetadata, PageDocument, StoreChromeData, ThemeSettings } from "./types";
 
@@ -14,6 +15,7 @@ export async function StorefrontV2Page({
   theme,
   store,
   preview,
+  currency = null,
 }: {
   storefrontKey: string;
   document: PageDocument;
@@ -23,15 +25,17 @@ export async function StorefrontV2Page({
   store?: StoreChromeData;
   /** Draft preview: shows a banner over the page. */
   preview?: { expired?: boolean };
+  /** Store currency, for the cart. */
+  currency?: string | null;
 }) {
   const metadata: BuilderMetadata = { storefrontKey, store };
   const themed = theme ? withTheme(document, theme) : document;
   const resolved = await resolveAllData(themed, builderConfig, metadata);
   return (
-    <>
+    <CartProvider storefrontKey={storefrontKey} currency={currency}>
       {preview ? <PreviewBanner expired={preview.expired} /> : null}
       <Render config={builderConfig} data={resolved} metadata={metadata} />
-    </>
+    </CartProvider>
   );
 }
 

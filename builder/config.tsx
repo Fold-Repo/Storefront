@@ -19,14 +19,14 @@ import { FEATURE_ICON_OPTIONS, Features, type FeaturesProps } from "./components
 import { Gallery, type GalleryProps } from "./components/Gallery";
 import { ImageWithText, type ImageWithTextProps } from "./components/ImageWithText";
 import { Spacer, type SpacerProps } from "./components/Spacer";
-import { StoreFooter, StoreHeader } from "./components/StoreChrome";
+import { StoreShell } from "./components/StoreShell";
 import { Testimonials, type TestimonialsProps } from "./components/Testimonials";
 import { ImageFieldInput } from "./fields/ImageField";
 import { LinkFieldInput } from "./fields/LinkField";
 import { ProductPickerInput, type PickedProduct } from "./fields/ProductPickerField";
 import { ThemePresetInput } from "./fields/ThemePresetField";
-import { FONTS, RADII, googleFontHref, resolveTheme, themeStyle } from "./theme";
-import type { BuilderMetadata, CatalogCategory, CatalogProduct, RootProps, ThemePresetId, ThemeSettings } from "./types";
+import { FONTS, RADII } from "./theme";
+import type { BuilderMetadata, CatalogCategory, CatalogProductDetail, RootProps, ThemePresetId, ThemeSettings } from "./types";
 
 type Components = {
   AnnouncementBar: AnnouncementBarProps;
@@ -185,19 +185,12 @@ export const builderConfig: Config<Components, RootProps> = {
       },
     } as Fields<RootProps>,
     defaultProps: { title: "", theme: { preset: "classic" } },
-    render: ({ children, theme, puck }: { children: React.ReactNode; theme?: ThemeSettings; puck?: { metadata?: unknown } }) => {
+    render: ({ children, theme, puck }: { children: React.ReactNode; theme?: ThemeSettings; puck?: { metadata?: unknown } }) => (
       // Header and footer come from the store's menus, not the page, so every page shares them.
-      const store = (puck?.metadata as Partial<BuilderMetadata> | undefined)?.store;
-      return (
-        <div className="sf-root flex min-h-screen flex-col" style={themeStyle(resolveTheme(theme))}>
-          {/* React 19 hoists stylesheet links into <head>. */}
-          <link rel="stylesheet" href={googleFontHref(theme)} precedence="default" />
-          {store ? <StoreHeader {...store} /> : null}
-          <main className="flex-1">{children}</main>
-          {store ? <StoreFooter {...store} /> : null}
-        </div>
-      );
-    },
+      <StoreShell theme={theme} store={(puck?.metadata as Partial<BuilderMetadata> | undefined)?.store}>
+        {children}
+      </StoreShell>
+    ),
   },
 
   components: {
@@ -325,7 +318,7 @@ export const builderConfig: Config<Components, RootProps> = {
           const slugs = (props.picked ?? []).slice(0, 12).map(p => p.slug);
           // Missing or deactivated products are skipped rather than breaking the section.
           const found = await Promise.all(slugs.map(slug => catalogApi.product(key, slug, { revalidate: 60 }).catch(() => null)));
-          return { props: { ...props, products: found.filter((p): p is CatalogProduct => p !== null), loadError: null } };
+          return { props: { ...props, products: found.filter((p): p is CatalogProductDetail => p !== null), loadError: null } };
         }
         if (props.source === "category" && !props.category) {
           return { props: { ...props, products: [], loadError: null } };

@@ -5,6 +5,7 @@
  */
 
 import type { MenuItem, StoreChromeData } from "../types";
+import { CartButton } from "../commerce/CartButton";
 import { safeHref } from "./safeHref";
 
 const border = { borderColor: "var(--sf-border)" };
@@ -64,6 +65,7 @@ export function StoreHeader({ name, logo, navigation }: StoreChromeData) {
     <header className="sticky top-0 z-20 border-b" style={{ ...border, background: "var(--sf-bg)" }}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
         <StoreMark name={name} logo={logo} />
+        <div className="flex items-center gap-1 md:gap-3">
         {items.length ? (
           <>
             <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -111,6 +113,8 @@ export function StoreHeader({ name, logo, navigation }: StoreChromeData) {
             </details>
           </>
         ) : null}
+        <CartButton />
+        </div>
       </div>
     </header>
   );

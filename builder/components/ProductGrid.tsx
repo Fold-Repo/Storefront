@@ -84,7 +84,7 @@ export function ProductGrid({
   );
 }
 
-function ProductCard({ product }: { product: CatalogProduct }) {
+export function ProductCard({ product }: { product: CatalogProduct }) {
   return (
     <a href={storefrontLinks.product(product.slug)} className="group block">
       <div className="aspect-square w-full overflow-hidden" style={{ background: "var(--sf-surface)", borderRadius: "var(--sf-radius)" }}>

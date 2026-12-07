@@ -14,6 +14,7 @@ import { API_BASE_URL, ENDPOINT } from '@/constants/api';
 import { getSharedFooterHtml } from '@/services/ai';
 import { PreviewLinkError, catalogApi } from '@/builder/catalogApi';
 import { StorefrontV2Page } from '@/builder/StorefrontV2Page';
+import { renderShopPage, shopPageMetadata } from '@/builder/commerce/shopRoutes';
 import { EMPTY_NAVIGATION, type RootProps, type StoreChromeData, type StorefrontSummary } from '@/builder/types';
 import type { Metadata } from 'next';
 
@@ -48,7 +49,7 @@ export async function generateMetadata({ params, searchParams }: StorefrontPageP
   if (await previewToken(searchParams)) return { title: 'Preview', robots: { index: false, follow: false } };
   const pagePath = path && path.length > 0 ? `/${path.join('/')}` : '/';
   const v2Page = await catalogApi.publishedPage(storefrontId, pagePath, { revalidate: 300 }).catch(() => null);
-  if (!v2Page) return {};
+  if (!v2Page) return (await shopPageMetadata(storefrontId, pagePath).catch(() => null)) ?? {};
   const storefront = await catalogApi.storefront(storefrontId, { revalidate: 300 }).catch(() => null);
   const root = (v2Page.data.root?.props ?? {}) as RootProps;
   const storeName = storefront?.name;
@@ -140,10 +141,15 @@ export default async function StorefrontPage({ params, searchParams }: Storefron
         document={v2Page.data}
         theme={storefront?.theme ?? null}
         store={chromeOf(storefront)}
+        currency={storefront?.currency ?? null}
         preview={previewExpired ? { expired: true } : undefined}
       />
     );
   }
+
+  // v2 stores get built-in shop pages (catalogue, product, cart, checkout, order confirmation).
+  const shopPage = await renderShopPage(storefrontId, pagePath, (await searchParams) ?? {}, notFound);
+  if (shopPage) return shopPage;
 
   // Load storefront configuration
   const config = await loadStorefrontConfig(storefrontId);
