@@ -195,8 +195,15 @@ export interface StorefrontOrder {
   shippingAddress: Address | null;
   deliveryMethod: DeliveryMethod;
   note: string | null;
+  /** When the payment was confirmed. Older APIs omit it. */
+  paidAt?: string | null;
+  /** True for an unpaid card order: the shopper can (re)start payment. */
+  canPay?: boolean;
   createdAt: string | null;
 }
+
+/** "card" = Stripe Checkout on the merchant's account; "manual" = pay on delivery or collection. */
+export type PaymentMethod = "card" | "manual";
 
 export interface CatalogPage<T> {
   data: T[];

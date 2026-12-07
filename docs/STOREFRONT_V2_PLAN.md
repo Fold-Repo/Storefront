@@ -143,8 +143,19 @@ Slice 1 done (server cart, shop pages, checkout with manual payment):
 - Migration: `20261207140000_create_storefront_carts_and_orders`.
 - Limits of this slice: payment is **manual** (pay on delivery/collection; the merchant confirms). Stock is checked but **not decremented or reserved**, and orders do not create POS sales yet.
 
-Slice 2: Stripe Connect PaymentIntent (merchant's connected account) + Opay, payment webhook → mark order paid → `SaleService.createSale` (stock decrement, `sale_id` on the order).
-Slice 3: discount codes, delivery zones, tax; merchant dashboard UI for online orders and delivery options; order emails.
+Slice 2 done (online payments, order → POS sale):
+- [x] Card payments with **Stripe Checkout** (hosted page) on the merchant's Stripe Connect account (`stripeAccount`), offered only when the business has `stripe_account_id` + `stripe_charges_enabled` and the backend has a Stripe key and `STOREFRONT_STRIPE_WEBHOOK_SECRET`. Redirect flow, so no Stripe.js and no CSP change. The public storefront returns `checkout.paymentMethods` (`['card','manual']` or `['manual']`).
+- [x] `POST /public/storefront/:key/checkout { paymentMethod }` → `POST …/orders/:token/pay { returnOrigin }` returns `{ redirectUrl }` (re-uses an open session). The return origin must be the store's custom domain or `<handle>.<root>` for `STOREFRONT_ROOT_DOMAINS`, so it can't be an open redirect. Card orders keep their cart until paid, so backing out of payment keeps the items.
+- [x] Webhook `POST /api/v1/webhooks/storefront/stripe` (a **Connect** endpoint; events `checkout.session.completed`, `checkout.session.async_payment_succeeded`): checks the signature, the connected account, the order id, and that amount and currency match the order, then marks it paid. `GET …/orders/:token?check=1` (the return page) asks Stripe too, in case the webhook is late.
+- [x] Paid order → `SaleService.createSale` once (claimed through `sale_state`: creating/created/failed): sale by the business owner in the business's first store, `completed/paid`, payment row `success` with the PaymentIntent id; variant stock is decremented too. If sale creation fails the webhook returns 500 so Stripe retries, and the merchant can retry.
+- [x] Merchant: `POST /storefronts/:id/orders/:orderId/mark-paid` confirms a pay-on-delivery order (cash sale) or retries a failed sale; the order list shows `saleId`/`saleState`.
+- [x] Storefront: payment choice at checkout, "Pay £x" button that opens the payment page, order page states (paid, confirming, waiting for payment with Pay button, cancelled).
+- Migration: `20261207150000_add_storefront_order_payments`.
+- Local dev: `dev:local` sets `STOREFRONT_DEV_PAYMENTS=true`, which (outside production, with no Stripe key configured) swaps Stripe for a stand-in payment page on the backend with Pay/Cancel buttons.
+- Not in this slice: **Opay** (the live Opay provider can't initialise payments yet and its flow is built around an existing in-store sale; it plugs into the same gateway interface later), refunds, stock reservation (stock is checked at checkout and decremented when paid, so two shoppers can pay for the last item), choosing which store fulfils online orders (uses the business's first store), a stuck `sale_state = creating` after a crash mid-sale (needs a sweep).
+Slice 3: discount codes, delivery zones, tax; merchant dashboard UI for online orders (incl. mark paid) and delivery options; order emails; Opay.
+
+Deploy notes (slice 2): run `20261207150000_add_storefront_order_payments`; in Stripe add a **Connect** webhook endpoint for `/api/v1/webhooks/storefront/stripe` and set `STOREFRONT_STRIPE_WEBHOOK_SECRET`; set `STOREFRONT_ROOT_DOMAINS` to the stores' root domain(s). Never set `STOREFRONT_DEV_PAYMENTS` in production.
 
 ### Phase 3 — Customers & ops (2 weeks)
 - Shopper accounts (separate JWT audience), order history, address book.

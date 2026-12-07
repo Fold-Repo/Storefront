@@ -1,25 +1,88 @@
+import type { ReactNode } from "react";
 import { formatPrice } from "../../catalogApi";
+import { PayButton } from "../PayButton";
 import type { StorefrontOrder } from "../../types";
 
-/** Order confirmation, reached from the link returned at checkout. */
-export function OrderView({ order, storeName }: { order: StorefrontOrder; storeName: string }) {
+/** Order page, reached from the link returned at checkout (and from the payment page's redirect). */
+export function OrderView({
+  order,
+  storeName,
+  storefrontKey,
+  payment,
+}: {
+  order: StorefrontOrder;
+  storeName: string;
+  storefrontKey: string;
+  /** From ?payment=: "return" (back from paying), "cancelled", or "failed" (payment page did not open). */
+  payment?: string;
+}) {
   const money = (n: number) => formatPrice(n, order.currency);
   const a = order.shippingAddress;
+  const firstName = order.customer.name.split(" ")[0];
+  const paid = order.paymentStatus === "paid";
+  const awaitingCard = Boolean(order.canPay);
+  const confirming = awaitingCard && payment === "return";
+  const tokenPath = `/orders/${encodeURIComponent(order.token)}`;
+
+  let heading: string;
+  let message: ReactNode;
+  if (paid) {
+    heading = `Thank you, ${firstName}!`;
+    message = (
+      <>
+        Order <strong>#{order.number}</strong> is paid. {storeName} will be in touch at {order.customer.email}.
+      </>
+    );
+  } else if (confirming) {
+    heading = "Confirming your payment…";
+    message = <>This usually takes a few seconds. Refresh this page if it doesn&apos;t update.</>;
+  } else if (awaitingCard) {
+    heading = "Your order is waiting for payment";
+    message =
+      payment === "cancelled" ? (
+        <>Payment was cancelled. Order <strong>#{order.number}</strong> is saved: pay whenever you&apos;re ready.</>
+      ) : payment === "failed" ? (
+        <>We couldn&apos;t open the payment page. Order <strong>#{order.number}</strong> is saved: please try again.</>
+      ) : (
+        <>Order <strong>#{order.number}</strong> is saved. Pay by card to complete it.</>
+      );
+  } else {
+    heading = `Thank you, ${firstName}!`;
+    message = (
+      <>
+        Order <strong>#{order.number}</strong> has been placed. {storeName} will contact you at {order.customer.email} to confirm it.
+      </>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-12">
       <div className="mb-8 text-center">
         <div
           aria-hidden
           className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full text-2xl"
-          style={{ background: "var(--sf-primary)", color: "var(--sf-primary-contrast)" }}
+          style={
+            awaitingCard
+              ? { border: "2px solid var(--sf-primary)", color: "var(--sf-primary)" }
+              : { background: "var(--sf-primary)", color: "var(--sf-primary-contrast)" }
+          }
         >
-          ✓
+          {awaitingCard ? "…" : "✓"}
         </div>
-        <h1 className="text-3xl font-bold">Thank you, {order.customer.name.split(" ")[0]}!</h1>
+        <h1 className="text-3xl font-bold">{heading}</h1>
         <p className="mt-2" style={{ color: "var(--sf-muted)" }}>
-          Order <strong>#{order.number}</strong> has been placed. {storeName} will contact you at {order.customer.email} to confirm it.
+          {message}
         </p>
-        <p className="mt-1 text-sm" style={{ color: "var(--sf-muted)" }}>
+        {confirming ? (
+          <a href={`${tokenPath}?payment=return`} className="mt-4 inline-block underline">
+            Refresh
+          </a>
+        ) : awaitingCard ? (
+          <div className="mt-5 flex justify-center">
+            <PayButton storefrontKey={storefrontKey} orderToken={order.token} label={`Pay ${money(order.total)}`} />
+          </div>
+        ) : null}
+        <p className="mt-3 text-sm" style={{ color: "var(--sf-muted)" }}>
           Keep this page&apos;s link to check your order later.
         </p>
       </div>
@@ -57,7 +120,13 @@ export function OrderView({ order, storeName }: { order: StorefrontOrder; storeN
         <div>
           <h2 className="mb-1 font-semibold">Payment</h2>
           <p style={{ color: "var(--sf-muted)" }}>
-            {order.paymentStatus === "paid" ? "Paid" : "Pay on delivery or collection"}
+            {paid
+              ? order.paymentMethod === "card"
+                ? "Paid by card"
+                : "Paid"
+              : order.paymentMethod === "card"
+                ? "Card payment pending"
+                : "Pay on delivery or collection"}
           </p>
         </div>
         {a ? (

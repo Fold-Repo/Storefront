@@ -4,7 +4,7 @@
  */
 
 import { publicUrl } from "../catalogApi";
-import type { Address, Cart, StorefrontOrder } from "../types";
+import type { Address, Cart, PaymentMethod, StorefrontOrder } from "../types";
 
 export class CartApiError extends Error {
   constructor(
@@ -41,7 +41,14 @@ export interface CheckoutInput {
   customer: { name: string; email: string; phone?: string };
   shippingAddress?: Address;
   deliveryMethod: string;
+  paymentMethod?: PaymentMethod;
   note?: string;
+}
+
+/** Either where to send the shopper to pay, or that the order is already paid. */
+export interface PaymentStart {
+  redirectUrl?: string;
+  paid?: boolean;
 }
 
 export const cartApi = {
@@ -53,7 +60,17 @@ export const cartApi = {
   set: (key: string, token: string, item: CartItemInput) =>
     send<Cart>("PUT", publicUrl(key, `/cart/${encodeURIComponent(token)}/items`), item),
   checkout: (key: string, input: CheckoutInput) => send<StorefrontOrder>("POST", publicUrl(key, "/checkout"), input),
+  /** Starts card payment; the server only accepts this store's own origin as the return address. */
+  pay: (key: string, orderToken: string, returnOrigin: string) =>
+    send<PaymentStart>("POST", publicUrl(key, `/orders/${encodeURIComponent(orderToken)}/pay`), { returnOrigin }),
 };
+
+/** Sends the shopper to the card payment page, or back to the order when it is already paid. */
+export async function startCardPayment(key: string, orderToken: string) {
+  const result = await cartApi.pay(key, orderToken, window.location.origin);
+  if (result.redirectUrl) window.location.assign(result.redirectUrl);
+  else window.location.assign(`/orders/${encodeURIComponent(orderToken)}`);
+}
 
 export const PROBLEM_TEXT: Record<string, string> = {
   unavailable: "No longer available — please remove it.",

@@ -97,10 +97,14 @@ export const catalogApi = {
     }
   },
 
-  /** Order confirmation for whoever holds the order link; null when not found. Never cached. */
-  async order(key: string, token: string) {
+  /**
+   * Order confirmation for whoever holds the order link; null when not found. Never cached.
+   * `check` asks the server to confirm an unpaid card payment with the provider (used on return from payment).
+   */
+  async order(key: string, token: string, { check = false }: { check?: boolean } = {}) {
     try {
-      return (await getJson<{ data: StorefrontOrder }>(publicUrl(key, `/orders/${encodeURIComponent(token)}`), { revalidate: 0 })).data;
+      const path = `/orders/${encodeURIComponent(token)}${check ? "?check=1" : ""}`;
+      return (await getJson<{ data: StorefrontOrder }>(publicUrl(key, path), { revalidate: 0 })).data;
     } catch (error) {
       if (error instanceof CatalogNotFoundError) return null;
       throw error;

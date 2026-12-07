@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { formatPrice } from "../../catalogApi";
-import type { DeliveryMethod } from "../../types";
-import { CartApiError, PROBLEM_TEXT, cartApi } from "../cartApi";
+import type { DeliveryMethod, PaymentMethod } from "../../types";
+import { CartApiError, PROBLEM_TEXT, cartApi, startCardPayment } from "../cartApi";
 import { useCart } from "../CartProvider";
 
 const fieldStyle = { borderColor: "var(--sf-border)", borderRadius: "var(--sf-radius)" };
@@ -24,13 +24,28 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 
 const inputClass = "h-11 w-full border bg-transparent px-3";
 
+const PAYMENT_LABEL: Record<PaymentMethod, { title: string; hint: string }> = {
+  card: { title: "Pay now by card", hint: "You'll pay securely on Stripe, then come back here." },
+  manual: { title: "Pay on delivery or collection", hint: "The store will contact you to confirm your order." },
+};
+
 /**
  * Checkout: contact, delivery option, address. Totals shown here are a
  * preview; the server re-prices the cart when the order is placed.
  */
-export function CheckoutForm({ deliveryMethods, storeName }: { deliveryMethods: DeliveryMethod[]; storeName: string }) {
+export function CheckoutForm({
+  deliveryMethods,
+  paymentMethods,
+  storeName,
+}: {
+  deliveryMethods: DeliveryMethod[];
+  paymentMethods: PaymentMethod[];
+  storeName: string;
+}) {
   const ctx = useCart();
   const [method, setMethod] = useState(deliveryMethods[0]?.id ?? "");
+  const [payment, setPayment] = useState<PaymentMethod>(paymentMethods[0] ?? "manual");
+  const [step, setStep] = useState<"placing" | "paying">("placing");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,10 +82,22 @@ export function CheckoutForm({ deliveryMethods, storeName }: { deliveryMethods: 
         shippingAddress: delivery?.requiresAddress
           ? { line1: get("line1"), line2: get("line2"), city: get("city"), postcode: get("postcode"), country: get("country") }
           : undefined,
+        paymentMethod: payment,
         note: get("note") || undefined,
       });
-      ctx.clear();
-      window.location.assign(`/orders/${encodeURIComponent(order.token)}`);
+      const orderUrl = `/orders/${encodeURIComponent(order.token)}`;
+      if (payment !== "card") {
+        ctx.clear();
+        window.location.assign(orderUrl);
+        return;
+      }
+      // Card: the server keeps the cart until payment succeeds, so backing out of payment keeps the items.
+      setStep("paying");
+      try {
+        await startCardPayment(ctx.storefrontKey, order.token);
+      } catch {
+        window.location.assign(`${orderUrl}?payment=failed`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not place your order");
       // Prices or stock changed: show the latest cart.
@@ -146,6 +173,35 @@ export function CheckoutForm({ deliveryMethods, storeName }: { deliveryMethods: 
           </section>
         ) : null}
 
+        {paymentMethods.length > 1 ? (
+          <fieldset className="space-y-3">
+            <legend className="mb-3 text-lg font-semibold">Payment</legend>
+            {paymentMethods.map(m => (
+              <label
+                key={m}
+                className="flex cursor-pointer items-start gap-3 border p-4"
+                style={{ ...fieldStyle, borderColor: m === payment ? "var(--sf-primary)" : "var(--sf-border)" }}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value={m}
+                  checked={m === payment}
+                  onChange={() => setPayment(m)}
+                  className="mt-1"
+                  style={{ accentColor: "var(--sf-primary)", colorScheme: "light" }}
+                />
+                <span>
+                  <span className="block font-medium">{PAYMENT_LABEL[m].title}</span>
+                  <span className="block text-sm" style={{ color: "var(--sf-muted)" }}>
+                    {PAYMENT_LABEL[m].hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+
         <Field label="Order note (optional)">
           <textarea name="note" rows={3} maxLength={1000} className="w-full border bg-transparent p-3" style={fieldStyle} />
         </Field>
@@ -180,7 +236,9 @@ export function CheckoutForm({ deliveryMethods, storeName }: { deliveryMethods: 
           </div>
         </dl>
         <p className="text-xs" style={{ color: "var(--sf-muted)" }}>
-          Payment: you&apos;ll pay {storeName} on delivery or collection. They&apos;ll contact you to confirm your order.
+          {payment === "card"
+            ? "You'll be taken to a secure Stripe page to pay by card."
+            : `Payment: you'll pay ${storeName} on delivery or collection. They'll contact you to confirm your order.`}
         </p>
         {error ? (
           <p role="alert" className="text-sm font-medium text-red-600">
@@ -193,7 +251,13 @@ export function CheckoutForm({ deliveryMethods, storeName }: { deliveryMethods: 
           className="w-full py-3 font-semibold disabled:opacity-50"
           style={{ background: "var(--sf-primary)", color: "var(--sf-primary-contrast)", borderRadius: "var(--sf-radius)" }}
         >
-          {submitting ? "Placing order…" : "Place order"}
+          {submitting
+            ? step === "paying"
+              ? "Opening payment…"
+              : "Placing order…"
+            : payment === "card"
+              ? `Pay ${formatPrice(total, cart.currency)}`
+              : "Place order"}
         </button>
         <a href="/cart" className="block text-center text-sm underline">
           Back to cart

@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { catalogApi, type ProductQuery } from "../catalogApi";
 import { DEFAULT_DELIVERY } from "./defaults";
-import { EMPTY_NAVIGATION, type StorefrontSummary } from "../types";
+import { EMPTY_NAVIGATION, type PaymentMethod, type StorefrontSummary } from "../types";
 import { CartPageView } from "./pages/CartPageView";
 import { CheckoutForm } from "./pages/CheckoutForm";
 import { OrderView } from "./pages/OrderView";
@@ -89,13 +89,26 @@ export async function renderShopPage(
     case "cart":
       return frame(<CartPageView />);
     case "checkout":
-      return frame(<CheckoutForm deliveryMethods={deliveryMethodsOf(storefront)} storeName={storefront.name} />);
+      return frame(
+        <CheckoutForm
+          deliveryMethods={deliveryMethodsOf(storefront)}
+          paymentMethods={paymentMethodsOf(storefront)}
+          storeName={storefront.name}
+        />,
+      );
     case "order": {
-      const order = await catalogApi.order(key, route.token).catch(() => null);
+      // ?payment=return|cancelled|failed is set by the payment page redirect (or by checkout when payment could not start).
+      const payment = first(searchParams.payment);
+      const order = await catalogApi.order(key, route.token, { check: payment === "return" }).catch(() => null);
       if (!order) notFound();
-      return frame(<OrderView order={order} storeName={storefront.name} />);
+      return frame(<OrderView order={order} storeName={storefront.name} storefrontKey={key} payment={payment} />);
     }
   }
+}
+
+function paymentMethodsOf(storefront: StorefrontSummary): PaymentMethod[] {
+  const methods = (storefront.checkout?.paymentMethods ?? []).filter((m): m is PaymentMethod => m === "card" || m === "manual");
+  return methods.length ? methods : ["manual"];
 }
 
 function deliveryMethodsOf(storefront: StorefrontSummary) {
@@ -126,6 +139,6 @@ export async function shopPageMetadata(key: string, path: string): Promise<Metad
     case "checkout":
       return { title: title("Checkout"), robots: privatePage };
     case "order":
-      return { title: title("Order confirmation"), robots: privatePage };
+      return { title: title("Your order"), robots: privatePage };
   }
 }
