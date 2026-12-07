@@ -327,8 +327,7 @@ export interface AdminProduct {
   category: { id: number; name: string | null } | null;
   image: string | null;
   images: string[];
-  /** Variants are managed in the POS; shown read-only. */
-  variants: { id: number; name: string; price: number | null; stock: number | null }[];
+  variants: { id: number; name: string; type: string; value: string; sku: string | null; price: number | null; stock: number | null }[];
 }
 
 export interface AdminProductInput {
@@ -340,6 +339,8 @@ export interface AdminProductInput {
   description?: string | null;
   status?: ProductStatus;
   images?: string[];
+  /** Makes it a product with variants; price and stock then live on each variant. */
+  variants?: { id?: number; type: string; value: string; sku?: string | null; price: number; stock: number | null }[];
 }
 
 export interface AdminCategory extends CatalogCategory {
