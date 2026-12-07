@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
+import { apiErrorMessage, merchantApi } from "@/builder/merchantApi";
+import type { StorefrontSummary } from "@/builder/types";
+import { useAuth } from "@/contexts/AuthContext";
+
+export default function BuilderHome() {
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const [storefronts, setStorefronts] = useState<StorefrontSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [handle, setHandle] = useState("");
+  const [currency, setCurrency] = useState("GBP");
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    merchantApi
+      .listStorefronts()
+      .then(setStorefronts)
+      .catch(e => setError(apiErrorMessage(e, "Could not load storefronts")));
+  }, [isAuthenticated]);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    setCreating(true);
+    setError(null);
+    try {
+      const created = await merchantApi.createStorefront({ handle, currency });
+      setStorefronts(list => [...(list ?? []), created]);
+      setHandle("");
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not create storefront"));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  if (authLoading) return null;
+  if (!isAuthenticated) {
+    return (
+      <main className="mx-auto max-w-xl p-10">
+        <Link href="/signin?callbackUrl=/builder" className="text-blue-600 underline">
+          Sign in to build your store
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl p-6 md:p-10">
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Store builder</h1>
+          <p className="text-sm text-gray-500">Preview of the new drag-and-drop builder (v2).</p>
+        </div>
+        <Link href="/dashboard" className="text-sm text-gray-600 underline">
+          Dashboard
+        </Link>
+      </div>
+
+      {error ? <p className="mb-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+
+      <section className="mb-10 space-y-3">
+        {storefronts === null ? (
+          <p className="text-sm text-gray-500">Loading…</p>
+        ) : storefronts.length === 0 ? (
+          <p className="text-sm text-gray-500">You have no storefronts yet. Create one below.</p>
+        ) : (
+          storefronts.map(s => (
+            <div key={s.id} className="flex items-center justify-between rounded-lg border p-4">
+              <div>
+                <p className="font-semibold">{s.name}</p>
+                <p className="text-xs text-gray-500">
+                  {s.handle}
+                  {s.customDomain ? ` · ${s.customDomain}` : ""} · {s.currency ?? "no currency"} · {s.status}
+                </p>
+              </div>
+              <Link
+                href={`/builder/${s.id}?path=/`}
+                className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Edit home page
+              </Link>
+            </div>
+          ))
+        )}
+      </section>
+
+      <form onSubmit={create} className="space-y-4 rounded-lg border p-5">
+        <h2 className="font-semibold">Create a storefront</h2>
+        <label className="block text-sm">
+          <span className="mb-1 block text-gray-600">Store address (subdomain)</span>
+          <input
+            value={handle}
+            onChange={e => setHandle(e.target.value.toLowerCase())}
+            placeholder="my-shop"
+            required
+            pattern="[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
+            className="w-full rounded border px-3 py-2"
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block text-gray-600">Currency</span>
+          <select value={currency} onChange={e => setCurrency(e.target.value)} className="w-full rounded border px-3 py-2">
+            <option value="GBP">GBP (£)</option>
+            <option value="NGN">NGN (₦)</option>
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+          </select>
+        </label>
+        <button
+          type="submit"
+          disabled={creating}
+          className="rounded bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {creating ? "Creating…" : "Create storefront"}
+        </button>
+      </form>
+    </main>
+  );
+}

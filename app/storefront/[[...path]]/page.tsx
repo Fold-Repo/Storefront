@@ -12,6 +12,8 @@ import { injectDynamicData } from '@/lib/dataInjector';
 import { getPageSettingByRoute, getPageContent, getPageSettingsByStorefront, PageSetting } from '@/services/pageSettings';
 import { API_BASE_URL, ENDPOINT } from '@/constants/api';
 import { getSharedFooterHtml } from '@/services/ai';
+import { catalogApi } from '@/builder/catalogApi';
+import { StorefrontV2Page } from '@/builder/StorefrontV2Page';
 
 interface StorefrontPageProps {
   params: {
@@ -50,6 +52,18 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
 
   if (process.env.NODE_ENV === 'development') {
     console.log('📄 Resolved page path:', { pagePath, rawPath: promisedParams.path });
+  }
+
+  // Storefront v2: a page published from the new builder wins over the legacy HTML site.
+  // Cached for 5 min, but publishing clears the cache tag so changes show immediately.
+  // Any backend error falls through to the legacy renderer so live stores keep working.
+  const v2Page = await catalogApi.publishedPage(storefrontId, pagePath, { revalidate: 300 }).catch(error => {
+    console.error('Storefront v2 lookup failed, using legacy renderer:', error);
+    return null;
+  });
+  if (v2Page) {
+    const storefront = await catalogApi.storefront(storefrontId, { revalidate: 300 }).catch(() => null);
+    return <StorefrontV2Page storefrontKey={storefrontId} document={v2Page.data} theme={storefront?.theme ?? null} />;
   }
 
   // Load storefront configuration

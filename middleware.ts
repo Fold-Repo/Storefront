@@ -49,6 +49,7 @@ export async function proxy(request: NextRequest) {
         '/reset-password',
         '/verify',
         '/editor',
+        '/builder',
     ];
 
     if (platformRoutes.some(route => url.pathname.startsWith(route))) {

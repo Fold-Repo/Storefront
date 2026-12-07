@@ -1,0 +1,188 @@
+# Storefront v2 — Gap Analysis & New Path
+
+_Date: 2026-12-07 · Scope: `storeFront/` (primary), `backend/moss` (new public commerce APIs)_
+
+## 1. What exists today (study summary)
+
+| Area | Current implementation | Files |
+|---|---|---|
+| Editor | GrapesJS (`grapesjs-preset-webpage`) editing **raw HTML strings**; blocks are hard‑coded Tailwind HTML snippets | `components/editor/PageEditor.tsx`, `customBlocks.ts`, `ecommerceBlocks.ts`, `lib/grapesJSConfig.ts` |
+| Site generation | AI wizard → Claude generates full HTML pages + shared header/footer | `components/wizard/StorefrontWizard.tsx`, `services/ai.ts` |
+| Storage | Firestore docs `user_storefronts/{subdomain}` (pages = `{html, css}`), `page_settings` | `services/firebase.ts`, `services/storefront.ts`, `services/pageSettings.ts` |
+| Rendering | `middleware.ts` maps subdomain/custom domain → `/storefront/[[...path]]`; page HTML is loaded, `{{products}}`, `{{menu}}`… are **regex‑replaced** and output via `dangerouslySetInnerHTML` | `app/storefront/[[...path]]/page.tsx`, `lib/dataInjector.ts` |
+| Product data | Server fetch to backend `/products?business_id=` and `/categories?business_id=` | `constants/api.ts` |
+| Cart | `CartManager` (localStorage) + `CartSidebar`/`CheckoutModal` React components | `lib/cartManager.ts`, `components/storefront/*` |
+| Orders | Next API route writes order to Firestore, `paymentStatus: 'unpaid'` | `app/api/storefront/[storefrontId]/orders/route.ts` |
+| Backend (reusable) | Products, variations, categories, brands, stock/stores, customers, sales (`SaleService.createSale`), Stripe + **Stripe Connect onboarding**, Opay, WhatsApp commerce sessions/cart, JWT auth, Postgres via knex | `backend/moss/routes`, `controllers`, `database/services` |
+
+## 2. Gaps (why the current approach can't reach the goal)
+
+### Builder / data model
+1. **HTML is the source of truth.** Products, categories, prices live as baked HTML; dynamic data is only possible through a handful of `{{placeholder}}` regexes. A "product grid filtered by category X, 8 items, 4 columns" cannot be expressed or configured.
+2. **Blocks have no props/schema.** Nothing for a merchant to configure (pick collection, limit, layout, colours) — only free text/CSS editing.
+3. **Editor ≠ production renderer.** Editor shows dummy data via `injectDynamicData(previewMode)`; production uses a different path. What you see is not what ships.
+4. **Save captures dummy data.** `handleSave` stores `editor.getHtml()` after dummy data was injected, so placeholders can be permanently replaced by fake products.
+5. **No templates library / versioning / draft vs published.** Every save is live; no undo history across sessions, no template presets per section.
+6. **No real theme engine.** Theme = `primaryColor/fontFamily` strings interpolated into Tailwind class names (e.g. `hover:text-[${color}]`) — these arbitrary classes are not generated at runtime, so they silently don't work.
+
+### Rendering
+7. `dangerouslySetInnerHTML` → inline `<script>` (mobile menu, cart) never executes; no interactivity, no hydration, XSS surface from AI/merchant HTML.
+8. **Empty data falls back to dummy products in production** (`dataInjector` uses dummy HTML when lists are empty) — real shoppers can see fake items.
+9. Product detail `/products/:slug` calls by id only; related products = first 4 products; no pagination, search, filters, variants or stock.
+
+### Commerce
+10. **Backend product/category APIs require JWT** (`app.use('/api/v1', authenticated, …)`), so the anonymous storefront server fetch gets 401 → empty → dummy data. **There is no public catalog API.**
+11. Cart/Checkout components exist but are **not mounted** on storefront pages.
+12. Orders: stored in Firestore, **prices trusted from the client**, no stock reservation, no payment, not visible in POS sales/inventory.
+13. No customer accounts on the storefront (only a Firebase register stub), no shipping/tax/discounts, no order emails, no order tracking.
+
+### Platform
+14. Two sources of truth (Firebase for sites/orders, Postgres for business data). Plan limits, domains etc. split too.
+15. Repo hygiene: `deploy.tar.gz` (56 MB), `lint-errors.log`, `.env.local` with keys, many ad‑hoc docs; no tests.
+
+## 3. Target architecture (new path)
+
+```
+ Merchant (dashboard)                         Shopper (subdomain / custom domain)
+ ┌─────────────────────────┐                  ┌──────────────────────────────────┐
+ │ Builder (Puck editor)   │                  │ Next.js RSC storefront renderer  │
+ │  - section library      │   same React     │  - reads PUBLISHED page JSON     │
+ │  - templates/presets    │◀── components ──▶│  - resolveData → public API      │
+ │  - theme panel (tokens) │   registry       │  - client islands: cart, search, │
+ │  - live data preview    │                  │    variant picker, checkout      │
+ └──────────┬──────────────┘                  └───────────────┬──────────────────┘
+            │ JWT (merchant)                                  │ public (storefront key / host)
+            ▼                                                 ▼
+ ┌──────────────────────────────────────────────────────────────────────────────┐
+ │ backend/moss  (Postgres)                                                     │
+ │  /site-builder/*  (auth)   storefronts, pages(draft/published JSON),         │
+ │                            themes, templates, versions, navigation, media    │
+ │  /public/storefront/:handle/*  (no auth, rate-limited, cached)               │
+ │      catalog: products, product/:slug, categories, search, collections       │
+ │      cart: create/get/add/update/remove (server cart, server prices)         │
+ │      checkout: create → Stripe Connect PaymentIntent / Opay → webhook        │
+ │      customers: register/login/orders (shopper JWT, separate audience)       │
+ │  on paid → SaleService.createSale (stock decrement, shows in POS)            │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key decisions (recommended)
+
+| Decision | Recommendation | Why |
+|---|---|---|
+| Builder library | **Puck** (open‑source React visual editor, MIT) | Page = JSON; each component declares `fields` (typed props) and an async `resolveData` for API data; the **same React component renders in editor and production**. Drag/drop, nested zones, undo, custom field types (e.g. "pick category" dropdown loaded from API). Fallback option: Craft.js (more DIY). |
+| Page format | JSON tree `{ root: {props}, content: [{type, props}], zones }` versioned with `schemaVersion` | Data‑bound, diffable, migratable, AI‑generatable (AI outputs JSON with known component types instead of raw HTML). |
+| Theme engine | Design tokens (colours, fonts, radius, spacing, button style) → CSS variables on `<html>`; components use `var(--color-primary)` etc. Theme presets = token sets | Works at runtime, no Tailwind arbitrary‑class problem; switching theme restyles every section instantly. |
+| Templates | Two levels: **section presets** (e.g. 8 hero variants = same `Hero` component + different props/variant) and **store templates** (full set of page JSONs + theme tokens per niche) | Merchants pick, then redesign; new templates are data, not code. |
+| Storage | Move storefront/pages/themes/orders to **backend Postgres**; Firebase only for legacy migration | One source of truth; orders become POS sales. |
+| Commerce | Server‑side cart & price calculation; **Stripe Connect** (already onboarded per business) + **Opay**; order → `sales` via existing `SaleService` | Reuses what the POS already does; money flows to merchant account. |
+| Rendering | RSC + ISR per host; `revalidateTag('storefront:{id}')` on publish | Fast, SEO‑friendly, cheap. |
+
+## 4. Component (section) library — v1 set
+
+Each is one React component with `variant` + fields; variants give the "multiple templates per section".
+
+- **Layout:** Header (logo, nav, search, cart icon; 4 variants), Footer (3), Announcement bar, Container/Columns/Spacer.
+- **Marketing:** Hero (split, full‑bleed image, video, slider, minimal — 6+), Banner/Promo strip, Image+text, Feature list, Testimonials, Logo cloud, FAQ, Newsletter, Countdown/Flash sale, Rich text, Gallery.
+- **Commerce (data‑bound):** Product grid (source: all / category / brand / manual pick / best‑sellers / new; limit; columns; sort), Product carousel, Featured product, Category grid, Collection list, Product detail (gallery, variants, stock, add‑to‑cart), Related products, Search results + filters, Cart page, Checkout, Order confirmation, Account (login/register/orders).
+- **Page templates:** Home, Shop/Catalogue, Category, Product, Cart, Checkout, Account, Static (About/Contact/FAQ/Policies), 404.
+
+## 5. End‑to‑end shopper journey (definition of done)
+
+Browse home → category/search with filters → product page with variants & stock → add to cart (server cart persisted by token) → cart page (qty edit, totals) → checkout (contact, shipping address, delivery method, discount code) → pay (Stripe Connect card / Apple‑Google Pay, Opay) → webhook confirms → order created as POS sale (stock decremented) → confirmation page + email/WhatsApp receipt → customer account shows order status → merchant sees/fulfils order in dashboard → status updates notify customer.
+
+## 6. Roadmap
+
+### Phase 0 — Foundations (1 week) ← **kick‑off**
+- Spike: Puck in `app/(builder)/builder/[siteId]/[page]` with 3 components (Hero, ProductGrid with live `resolveData`, RichText) and same components rendering at `/storefront/[[...path]]` behind a `v2` flag.
+- Define `PageDocument` / `ThemeTokens` / `ComponentRegistry` TypeScript types (`storeFront/builder/`).
+- Backend: public catalog endpoints (read‑only) `GET /api/v1/public/storefront/:handle/{products,products/:slug,categories}` — no JWT, resolves business from storefront handle, returns only published/active fields, rate‑limited.
+- Backend tables (knex migrations): `storefronts`, `storefront_pages` (draft_json, published_json, version), `storefront_themes`, `storefront_templates`.
+- Repo cleanup: remove `deploy.tar.gz`, logs; rotate any committed secrets.
+
+#### Phase 0 status (2026-12-07)
+Done: public catalog + pages API (`backend/moss`), `storefronts` / `storefront_pages` migrations, Puck builder at `/builder`, v2 renderer with legacy fallback, 3 sections, theme engine.
+
+Phase 0 follow‑ups:
+- [x] Pin Node 20 for storeFront (`.nvmrc`, `engines >=20.9.0`). Backend stays on Node 16.
+- [x] Instant publish: live pages/theme are cached under tag `storefront:<handle|domain>`; after Publish the builder calls `POST /api/storefront-v2/revalidate` (ownership checked against the backend) which expires the tag. Backend sends `max-age=0` for pages/store info; catalog stays 60 s.
+- [x] Store‑wide theme: stored in `storefronts.settings` as `themeDraft` (saved with Save draft) and `theme` (promoted when any page is published). Pages no longer store a theme.
+- [x] Rate limit on `/api/v1/public/storefront` (in‑memory fixed window; `STOREFRONT_RATE_LIMIT_PER_MIN`, `RATE_LIMIT_PROXY_HOPS`). The storefront's Next server sends `STOREFRONT_INTERNAL_KEY` to bypass it, so server-side rendering isn't throttled. Move the counter to Redis when the API runs on several instances.
+- [x] Database‑free dev API: `npm run dev:storefront-api` in `backend/moss` (real storefront routes + `MemoryStorefrontRepository`, demo store `acme`), then in storeFront `NEXT_PUBLIC_API_URL=http://localhost:4010/api/v1 npx next dev` and open `/builder`.
+
+### Phase 1 — Builder MVP (2–3 weeks)
+- Full v1 section library with variants; theme panel (tokens) + 5 theme presets.
+- Custom Puck fields: category picker, product picker, image upload (existing `/uploads`), link picker (pages/products/categories).
+- Draft/publish, version history, preview URL, per‑page SEO.
+- Navigation/menu editor (replaces Firestore `page_settings`).
+
+### Phase 2 — Commerce core (3 weeks)
+- Backend: server cart API, checkout API, Stripe Connect PaymentIntent (on merchant connected account) + webhook → `SaleService.createSale`; Opay path.
+- Storefront: cart drawer, cart page, checkout flow, confirmation; client islands with React Query.
+- Stock checks/reservation, shipping methods (flat/zone), tax setting, discount codes.
+
+### Phase 3 — Customers & ops (2 weeks)
+- Shopper accounts (separate JWT audience), order history, address book.
+- Order emails (existing `EmailQueue`) + WhatsApp receipts (existing WhatsApp services).
+- Merchant dashboard: online orders list, fulfilment status, refunds (existing `RefundService`).
+
+### Phase 4 — Templates & AI (2 weeks)
+- Store template gallery per niche (fashion, food, electronics, beauty…), "apply template" with data mapping.
+- AI generator v2: wizard → Claude outputs **page JSON + theme tokens** validated against the component registry (no raw HTML).
+- Migration tool: legacy Firebase sites → v2 (or "regenerate with AI").
+
+### Phase 5 — Hardening
+- Analytics events (view/add‑to‑cart/checkout/purchase), SEO (sitemap, product JSON‑LD), performance budgets, e2e tests (Playwright: full purchase journey with Stripe test mode), custom domains via existing Cloudflare service.
+
+## 7. Backend API additions (summary)
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /public/storefront/:handle` | none | storefront config, theme, nav, published page JSON |
+| `GET /public/storefront/:handle/products` (q, category, brand, sort, page, limit, min/max price) | none | catalog |
+| `GET /public/storefront/:handle/products/:slug` | none | product + variations + stock |
+| `GET /public/storefront/:handle/categories` | none | categories |
+| `POST/GET/PATCH /public/storefront/:handle/cart[/:token]` | cart token | server cart |
+| `POST /public/storefront/:handle/checkout` | cart token (+ optional shopper JWT) | create order + payment intent |
+| `POST /payments/stripe/webhook` (extend) | Stripe sig | mark paid → create sale |
+| `POST /public/storefront/:handle/customers/{register,login}` · `GET …/me/orders` | shopper JWT | accounts |
+| `GET/PUT /site-builder/storefronts/:id/pages/:pageId` · `POST …/publish` · themes/templates CRUD | merchant JWT | builder persistence |
+| `GET /storefront-orders` (merchant) | merchant JWT | online orders in dashboard |
+
+## 8. Site generation & regeneration pricing
+
+**Approach: an AI model assembles the site from a curated section library; there is no self-hosted GPU (RunPod/Vast).**
+
+Generation pipeline (one wizard submit):
+1. **Rules engine (free, instant):** niche + wizard answers → template family, section variants, layout density, font pairing; the merchant's colour choice → full palette tokens (shades, contrast‑checked). A random `seed` adds variation.
+2. **LLM call (one call, structured JSON output):** picks/orders sections within the registry, fills props (headlines, copy, CTA, FAQ, about text, SEO meta), and suggests image queries. The output is validated against the component schema (zod); invalid output is retried once.
+3. **Images:** stock-photo API search or merchant uploads by default; AI image generation is a paid add‑on (API or serverless GPU, billed per image).
+4. Saved as a **new draft version**. The live site is never overwritten until the merchant publishes.
+
+Why not RunPod/Vast: you pay GPU hours even when idle and have to run the model yourself, and an open model of comparable quality needs a large GPU. One storefront is roughly 5–15k output tokens of JSON, a few cents to tens of cents through an API. Revisit only at very high volume, or for image generation via *serverless* GPU.
+
+Regeneration scopes & credits:
+
+| Action | Uses AI | Default cost |
+|---|---|---|
+| Remix (shuffle variants / palette / fonts via rules engine) | no | free, unlimited |
+| Rewrite text of one section | yes (small) | 1 credit |
+| Regenerate one section | yes | 1 credit |
+| Regenerate one page | yes | 3 credits |
+| Regenerate whole site | yes | 10 credits |
+| AI image | yes | per image |
+
+Locked sections and manual edits are preserved on regenerate; every regenerate is a draft with a compare‑and‑publish step.
+
+Billing configuration (backend, admin‑editable — no code change):
+- `ai_pricing_rules` — action, credit cost, enabled.
+- Plan entitlements (`subscription_plans.features`): `ai_credits_per_period`, `free_full_generations`, `rollover`.
+- `ai_credit_ledger` — grants (plan renewal, purchase, promo), debits (per action, with generation id), and refunds on failure.
+- Modes per action: **free** (cost 0), **subscription quota** (debit plan credits), **pay‑as‑you‑go** (Stripe one‑off top‑up packs), or **blocked** on a plan (upsell).
+- First generation is always free (onboarding); a hard monthly spend cap per business guards abuse.
+
+## 9. Risks / open questions
+- Products need a `slug` and an "online visible" flag — confirm product table fields.
+- Multi‑store stock: which store/location fulfils online orders? (default store setting per storefront.)
+- Currency per business (UK vs NG) drives payment provider choice (Stripe vs Opay).
+- Existing live Firebase sites: migrate vs keep legacy renderer during transition (recommend keep behind host flag until migrated).

@@ -214,7 +214,7 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
         // Check if it's likely a Firebase offline issue vs. no storefront
         const isLikelyOffline = retryCount === 0; // First attempt suggests offline
         if (isLikelyOffline) {
-          setErroFr("Unable to connect to Firebase. Please check your internet connection.");
+          setError("Unable to connect to Firebase. Please check your internet connection.");
         } else {
           setError("No storefront found. Please create a storefront first.");
         }
