@@ -1,6 +1,7 @@
 /**
  * Built-in shop pages for v2 stores (stores with a published builder home page):
- * /products, /products/:slug, /cart, /checkout, /orders/:token.
+ * /products, /products/:slug, /cart, /checkout, /orders/:token, and (when the
+ * store has shopper accounts) /account and /account/reset.
  * A page the merchant built at the same path in the builder wins over these.
  */
 
@@ -9,6 +10,7 @@ import type { ReactNode } from "react";
 import { catalogApi, type ProductQuery } from "../catalogApi";
 import { DEFAULT_DELIVERY } from "./defaults";
 import { EMPTY_NAVIGATION, type PaymentMethod, type StorefrontSummary } from "../types";
+import { AccountPage, ResetPasswordPage } from "./pages/AccountPage";
 import { CartPageView } from "./pages/CartPageView";
 import { CheckoutForm } from "./pages/CheckoutForm";
 import { OrderView } from "./pages/OrderView";
@@ -23,7 +25,9 @@ type ShopRoute =
   | { kind: "product"; slug: string }
   | { kind: "cart" }
   | { kind: "checkout" }
-  | { kind: "order"; token: string };
+  | { kind: "order"; token: string }
+  | { kind: "account" }
+  | { kind: "account-reset" };
 
 export function matchShopRoute(path: string): ShopRoute | null {
   const parts = path.split("/").filter(Boolean);
@@ -32,6 +36,8 @@ export function matchShopRoute(path: string): ShopRoute | null {
   if (parts.length === 1 && parts[0] === "cart") return { kind: "cart" };
   if (parts.length === 1 && parts[0] === "checkout") return { kind: "checkout" };
   if (parts.length === 2 && parts[0] === "orders") return { kind: "order", token: parts[1] };
+  if (parts.length === 1 && parts[0] === "account") return { kind: "account" };
+  if (parts.length === 2 && parts[0] === "account" && parts[1] === "reset") return { kind: "account-reset" };
   return null;
 }
 
@@ -57,12 +63,18 @@ export async function renderShopPage(
 
   const storefront = await catalogApi.storefront(key, { revalidate: 300 }).catch(() => null);
   if (!storefront) return null;
+  if ((route.kind === "account" || route.kind === "account-reset") && !storefront.accounts) return null;
   const frame = (children: ReactNode) => (
     <ShopFrame
       storefrontKey={key}
       currency={storefront.currency}
       theme={storefront.theme ?? undefined}
-      store={{ name: storefront.name, logo: storefront.logo, navigation: storefront.navigation ?? EMPTY_NAVIGATION }}
+      store={{
+        name: storefront.name,
+        logo: storefront.logo,
+        navigation: storefront.navigation ?? EMPTY_NAVIGATION,
+        accounts: Boolean(storefront.accounts),
+      }}
     >
       {children}
     </ShopFrame>
@@ -94,6 +106,7 @@ export async function renderShopPage(
           deliveryMethods={deliveryMethodsOf(storefront)}
           paymentMethods={paymentMethodsOf(storefront)}
           storeName={storefront.name}
+          accounts={Boolean(storefront.accounts)}
         />,
       );
     case "order": {
@@ -103,6 +116,10 @@ export async function renderShopPage(
       if (!order) notFound();
       return frame(<OrderView order={order} storeName={storefront.name} storefrontKey={key} payment={payment} />);
     }
+    case "account":
+      return frame(<AccountPage storefrontKey={key} storeName={storefront.name} next={first(searchParams.next)} />);
+    case "account-reset":
+      return frame(<ResetPasswordPage storefrontKey={key} token={first(searchParams.token)} />);
   }
 }
 
@@ -140,5 +157,9 @@ export async function shopPageMetadata(key: string, path: string): Promise<Metad
       return { title: title("Checkout"), robots: privatePage };
     case "order":
       return { title: title("Your order"), robots: privatePage };
+    case "account":
+      return { title: title("Your account"), robots: privatePage };
+    case "account-reset":
+      return { title: title("Reset your password"), robots: privatePage, referrer: "no-referrer" };
   }
 }

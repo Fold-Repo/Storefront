@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { formatPrice } from "../../catalogApi";
-import type { CheckoutQuote, DeliveryMethod, PaymentMethod } from "../../types";
-import { countryOptions } from "../countries";
+import type { CheckoutQuote, DeliveryMethod, PaymentMethod, SavedAddress } from "../../types";
+import { countryName, countryOptions } from "../countries";
 import { DiscountCodeForm } from "../DiscountCodeForm";
 import { CartApiError, PROBLEM_TEXT, cartApi, startCardPayment } from "../cartApi";
 import { useCart } from "../CartProvider";
+import { useShopper } from "../shopperApi";
 
 const fieldStyle = { borderColor: "var(--sf-border)", borderRadius: "var(--sf-radius)" };
 
@@ -40,6 +41,57 @@ const PAYMENT_LABEL: Record<PaymentMethod, { title: string; hint: string }> = {
   manual: { title: "Pay on delivery or collection", hint: "The store will contact you to confirm your order." },
 };
 
+/** Saved addresses of a signed-in shopper; ones the store doesn't deliver to can't be picked. */
+function SavedAddressPicker({
+  addresses,
+  countries,
+  choice,
+  onChoose,
+}: {
+  addresses: SavedAddress[];
+  countries: string[];
+  choice: "new" | number;
+  onChoose: (choice: "new" | number, address?: SavedAddress) => void;
+}) {
+  const option = (selected: boolean) => ({ ...fieldStyle, borderColor: selected ? "var(--sf-primary)" : "var(--sf-border)" });
+  const radio = { accentColor: "var(--sf-primary)", colorScheme: "light" } as const;
+  return (
+    <div className="space-y-2">
+      {addresses.map((a, i) => {
+        const deliverable = countries.includes(a.country);
+        return (
+          <label
+            key={a.id ?? i}
+            className={`flex items-start gap-3 border p-3 text-sm ${deliverable ? "cursor-pointer" : "opacity-60"}`}
+            style={option(choice === i)}
+          >
+            <input
+              type="radio"
+              name="savedAddress"
+              checked={choice === i}
+              disabled={!deliverable}
+              onChange={() => onChoose(i, a)}
+              className="mt-1"
+              style={radio}
+            />
+            <span>
+              <span className="block font-medium">{a.label || a.line1}</span>
+              <span className="block" style={{ color: "var(--sf-muted)" }}>
+                {[a.line1, a.line2, a.city, a.postcode, countryName(a.country)].filter(Boolean).join(", ")}
+                {deliverable ? "" : " · not delivered to"}
+              </span>
+            </span>
+          </label>
+        );
+      })}
+      <label className="flex cursor-pointer items-center gap-3 border p-3 text-sm" style={option(choice === "new")}>
+        <input type="radio" name="savedAddress" checked={choice === "new"} onChange={() => onChoose("new")} style={radio} />
+        Use a new address
+      </label>
+    </div>
+  );
+}
+
 /**
  * Checkout: contact, delivery option, address. Totals shown here are a
  * preview; the server re-prices the cart when the order is placed.
@@ -48,12 +100,20 @@ export function CheckoutForm({
   deliveryMethods,
   paymentMethods,
   storeName,
+  accounts = false,
 }: {
   deliveryMethods: DeliveryMethod[];
   paymentMethods: PaymentMethod[];
   storeName: string;
+  /** The store has shopper accounts: offer sign-in, prefill details, saved addresses. */
+  accounts?: boolean;
 }) {
   const ctx = useCart();
+  const shopper = useShopper(accounts ? ctx?.storefrontKey : null);
+  const account = shopper.state.status === "signed-in" ? shopper.state.account : null;
+  // "new" or the index of a saved address.
+  const [addressChoice, setAddressChoice] = useState<"new" | number>("new");
+  const [saveAddress, setSaveAddress] = useState(true);
   const [method, setMethod] = useState(deliveryMethods[0]?.id ?? "");
   const [payment, setPayment] = useState<PaymentMethod>(paymentMethods[0] ?? "manual");
   const [step, setStep] = useState<"placing" | "paying">("placing");
@@ -89,6 +149,19 @@ export function CheckoutForm({
   }, [quoteKey]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Signed in: start with the default saved address the store delivers to.
+  const savedAddresses = useMemo(() => account?.addresses ?? [], [account]);
+  const [pickedFor, setPickedFor] = useState<unknown>(null);
+  if (account && pickedFor !== savedAddresses) {
+    // Adjusting state while rendering (instead of in an effect) when the account loads.
+    setPickedFor(savedAddresses);
+    const deliverable = (a: SavedAddress) => countries.some(c => c.code === a.country);
+    const index = savedAddresses.findIndex(a => a.isDefault && deliverable(a));
+    const pick = index >= 0 ? index : savedAddresses.findIndex(deliverable);
+    setAddressChoice(pick >= 0 ? pick : "new");
+    if (pick >= 0) setCountry(savedAddresses[pick].country);
+  }
 
   if (!ctx || ctx.loading) {
     return <p className="mx-auto max-w-5xl px-6 py-10" style={{ color: "var(--sf-muted)" }}>Loading checkout…</p>;
@@ -126,20 +199,29 @@ export function CheckoutForm({
     if (!cart.canCheckout) return setError("Some items in your cart need attention. Please review your cart.");
     const form = new FormData(e.currentTarget);
     const get = (name: string) => String(form.get(name) ?? "").trim();
+    const saved = addressChoice === "new" ? null : savedAddresses[addressChoice];
+    const token = shopper.state.status === "signed-in" ? shopper.state.token : null;
     setSubmitting(true);
     setError(null);
     try {
-      const order = await cartApi.checkout(ctx.storefrontKey, {
-        cartToken: cart.token,
-        customer: { name: get("name"), email: get("email"), phone: get("phone") || undefined },
-        deliveryMethod: method,
-        shippingAddress: delivery?.requiresAddress
-          ? { line1: get("line1"), line2: get("line2"), city: get("city"), postcode: get("postcode"), country }
-          : undefined,
-        paymentMethod: payment,
-        returnOrigin: window.location.origin,
-        note: get("note") || undefined,
-      });
+      const order = await cartApi.checkout(
+        ctx.storefrontKey,
+        {
+          cartToken: cart.token,
+          customer: { name: get("name"), email: get("email"), phone: get("phone") || undefined },
+          deliveryMethod: method,
+          shippingAddress: delivery?.requiresAddress
+            ? saved
+              ? { line1: saved.line1, line2: saved.line2 ?? "", city: saved.city, postcode: saved.postcode ?? "", country: saved.country }
+              : { line1: get("line1"), line2: get("line2"), city: get("city"), postcode: get("postcode"), country }
+            : undefined,
+          paymentMethod: payment,
+          returnOrigin: window.location.origin,
+          note: get("note") || undefined,
+          saveAddress: Boolean(token && delivery?.requiresAddress && !saved && saveAddress),
+        },
+        token,
+      );
       const orderUrl = `/orders/${encodeURIComponent(order.token)}`;
       if (payment !== "card") {
         ctx.clear();
@@ -154,6 +236,12 @@ export function CheckoutForm({
         window.location.assign(`${orderUrl}?payment=failed`);
       }
     } catch (err) {
+      if (err instanceof CartApiError && err.code === "SIGNED_OUT") {
+        shopper.signOut();
+        setError("You were signed out. Place the order again as a guest, or sign in first to add it to your account.");
+        setSubmitting(false);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Could not place your order");
       // Prices, stock or the discount code changed: show the latest cart.
       if (err instanceof CartApiError && (err.code === "CART_CHANGED" || err.code === "DISCOUNT_INVALID")) await ctx.refresh();
@@ -166,17 +254,57 @@ export function CheckoutForm({
       <div className="space-y-8">
         <h1 className="text-3xl font-bold">Checkout</h1>
 
-        <section className="space-y-4">
+        {accounts && shopper.state.status === "signed-out" ? (
+          <p className="border p-3 text-sm" style={fieldStyle}>
+            Have an account?{" "}
+            <a href="/account?next=/checkout" className="font-semibold underline">
+              Sign in
+            </a>{" "}
+            to use your saved addresses and keep this order in your order history.
+          </p>
+        ) : null}
+        {account ? (
+          <p className="text-sm" style={{ color: "var(--sf-muted)" }}>
+            Signed in as {account.email}. This order will show in{" "}
+            <a href="/account" className="underline">
+              your account
+            </a>
+            .{" "}
+            <button type="button" className="underline" onClick={shopper.signOut}>
+              Not you? Sign out
+            </button>
+          </p>
+        ) : null}
+
+        {/* Remounted once the account loads, so its details fill the fields. */}
+        <section key={account ? `account-${account.id}` : "guest"} className="space-y-4">
           <h2 className="text-lg font-semibold">Contact</h2>
           <Field label="Full name">
-            <input name="name" required autoComplete="name" maxLength={120} className={inputClass} style={fieldStyle} />
+            <input name="name" required autoComplete="name" maxLength={120} defaultValue={account?.name} className={inputClass} style={fieldStyle} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Email" hint="We'll send your order details here.">
-              <input name="email" type="email" required autoComplete="email" maxLength={254} className={inputClass} style={fieldStyle} />
+              <input
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                maxLength={254}
+                defaultValue={account?.email}
+                className={inputClass}
+                style={fieldStyle}
+              />
             </Field>
             <Field label="Phone (optional)">
-              <input name="phone" type="tel" autoComplete="tel" maxLength={30} className={inputClass} style={fieldStyle} />
+              <input
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={30}
+                defaultValue={account?.phone ?? undefined}
+                className={inputClass}
+                style={fieldStyle}
+              />
             </Field>
           </div>
         </section>
@@ -187,7 +315,11 @@ export function CheckoutForm({
             <select
               name="country"
               value={country}
-              onChange={e => setCountry(e.target.value)}
+              onChange={e => {
+                setCountry(e.target.value);
+                // A saved address in another country no longer fits.
+                if (addressChoice !== "new" && savedAddresses[addressChoice]?.country !== e.target.value) setAddressChoice("new");
+              }}
               autoComplete="country"
               className={inputClass}
               style={{ ...fieldStyle, colorScheme: "light" }}
@@ -231,20 +363,46 @@ export function CheckoutForm({
         {delivery?.requiresAddress ? (
           <section className="space-y-4">
             <h2 className="text-lg font-semibold">Delivery address</h2>
-            <Field label="Address line 1">
-              <input name="line1" required autoComplete="address-line1" maxLength={200} className={inputClass} style={fieldStyle} />
-            </Field>
-            <Field label="Address line 2 (optional)">
-              <input name="line2" autoComplete="address-line2" maxLength={200} className={inputClass} style={fieldStyle} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Town / city">
-                <input name="city" required autoComplete="address-level2" maxLength={100} className={inputClass} style={fieldStyle} />
-              </Field>
-              <Field label="Postcode">
-                <input name="postcode" autoComplete="postal-code" maxLength={20} className={inputClass} style={fieldStyle} />
-              </Field>
-            </div>
+            {savedAddresses.length ? (
+              <SavedAddressPicker
+                addresses={savedAddresses}
+                countries={countries.map(c => c.code)}
+                choice={addressChoice}
+                onChoose={(choice, address) => {
+                  setAddressChoice(choice);
+                  if (address) setCountry(address.country);
+                }}
+              />
+            ) : null}
+            {addressChoice === "new" ? (
+              <>
+                <Field label="Address line 1">
+                  <input name="line1" required autoComplete="address-line1" maxLength={200} className={inputClass} style={fieldStyle} />
+                </Field>
+                <Field label="Address line 2 (optional)">
+                  <input name="line2" autoComplete="address-line2" maxLength={200} className={inputClass} style={fieldStyle} />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Town / city">
+                    <input name="city" required autoComplete="address-level2" maxLength={100} className={inputClass} style={fieldStyle} />
+                  </Field>
+                  <Field label="Postcode">
+                    <input name="postcode" autoComplete="postal-code" maxLength={20} className={inputClass} style={fieldStyle} />
+                  </Field>
+                </div>
+                {account ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={saveAddress}
+                      onChange={e => setSaveAddress(e.target.checked)}
+                      style={{ accentColor: "var(--sf-primary)", colorScheme: "light" }}
+                    />
+                    Save this address to my account
+                  </label>
+                ) : null}
+              </>
+            ) : null}
           </section>
         ) : null}
 

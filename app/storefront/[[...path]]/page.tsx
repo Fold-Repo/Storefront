@@ -33,7 +33,7 @@ async function previewToken(searchParams: StorefrontPageProps['searchParams']): 
 
 function chromeOf(storefront: StorefrontSummary | null, navigation = storefront?.navigation): StoreChromeData | undefined {
   if (!storefront) return undefined;
-  return { name: storefront.name, logo: storefront.logo, navigation: navigation ?? EMPTY_NAVIGATION };
+  return { name: storefront.name, logo: storefront.logo, navigation: navigation ?? EMPTY_NAVIGATION, accounts: Boolean(storefront.accounts) };
 }
 
 /**

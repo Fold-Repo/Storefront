@@ -59,7 +59,18 @@ function DesktopItem({ item }: { item: MenuItem }) {
   );
 }
 
-export function StoreHeader({ name, logo, navigation }: StoreChromeData) {
+function AccountLink() {
+  return (
+    <a href="/account" aria-label="Your account" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:opacity-70">
+      <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </svg>
+    </a>
+  );
+}
+
+export function StoreHeader({ name, logo, navigation, accounts }: StoreChromeData) {
   const items = navigation.header;
   return (
     <header className="sticky top-0 z-20 border-b" style={{ ...border, background: "var(--sf-bg)" }}>
@@ -113,6 +124,7 @@ export function StoreHeader({ name, logo, navigation }: StoreChromeData) {
             </details>
           </>
         ) : null}
+        {accounts ? <AccountLink /> : null}
         <CartButton />
         </div>
       </div>

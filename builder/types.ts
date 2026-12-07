@@ -58,6 +58,8 @@ export interface StoreChromeData {
   name: string;
   logo: string | null;
   navigation: Navigation;
+  /** Shoppers can sign in (adds an account link to the header). */
+  accounts?: boolean;
 }
 
 /** A menu link. Top-level items may have one level of children (then href is optional). */
@@ -294,6 +296,43 @@ export interface StorefrontSummary {
   navigation?: Navigation;
   /** Checkout options. Older APIs omit it. */
   checkout?: { deliveryMethods: DeliveryMethod[]; paymentMethods: string[]; tax?: TaxSettings | null };
+  /** Shopper accounts are available. Older APIs omit it. */
+  accounts?: boolean;
+}
+
+/** An address in a shopper's address book. */
+export interface SavedAddress extends Address {
+  id?: string;
+  label?: string | null;
+  name?: string | null;
+  isDefault?: boolean;
+}
+
+export interface ShopperAccount {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  addresses: SavedAddress[];
+  createdAt: string | null;
+}
+
+export interface ShopperOrderSummary {
+  token: string;
+  number: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  currency: string | null;
+  total: number;
+  itemCount: number;
+  firstItem: { name: string; image: string | null } | null;
+  createdAt: string | null;
+}
+
+export interface ShopperOrderPage {
+  orders: ShopperOrderSummary[];
+  meta: { page: number; limit: number; total: number; pages: number };
 }
 
 export interface BuilderPageRecord {

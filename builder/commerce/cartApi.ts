@@ -16,11 +16,14 @@ export class CartApiError extends Error {
   }
 }
 
-async function send<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function send<T>(method: string, url: string, body?: unknown, auth?: string | null): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (auth) headers.Authorization = `Bearer ${auth}`;
   const res = await fetch(url, {
     method,
     cache: "no-store",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = (await res.json().catch(() => null)) as { data?: T; error?: string; code?: string } | null;
@@ -45,6 +48,8 @@ export interface CheckoutInput {
   note?: string;
   /** This store's address (origin), for the order link in emails. */
   returnOrigin?: string;
+  /** Signed in: add the delivery address to the shopper's address book. */
+  saveAddress?: boolean;
 }
 
 /** Either where to send the shopper to pay, or that the order is already paid. */
@@ -67,7 +72,9 @@ export const cartApi = {
   /** Delivery options for the country plus discount, tax and total, priced by the server. */
   quote: (key: string, input: { cartToken: string; country?: string; deliveryMethod?: string }) =>
     send<CheckoutQuote>("POST", publicUrl(key, "/checkout/quote"), input),
-  checkout: (key: string, input: CheckoutInput) => send<StorefrontOrder>("POST", publicUrl(key, "/checkout"), input),
+  /** `shopperToken` (signed in) puts the order in the shopper's order history. */
+  checkout: (key: string, input: CheckoutInput, shopperToken?: string | null) =>
+    send<StorefrontOrder>("POST", publicUrl(key, "/checkout"), input, shopperToken),
   /** Starts card payment; the server only accepts this store's own origin as the return address. */
   pay: (key: string, orderToken: string, returnOrigin: string) =>
     send<PaymentStart>("POST", publicUrl(key, `/orders/${encodeURIComponent(orderToken)}/pay`), { returnOrigin }),
