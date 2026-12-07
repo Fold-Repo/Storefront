@@ -2,6 +2,7 @@ import { NavItemType, NavButtonType, LogoVariantsType } from "@/types";
 import { LOGO } from "./logo";
 
 export const NAV_ITEMS: NavItemType[] = [
+    { label: "Demo", href: "#demo" },
     { label: "Features", href: "#features" },
     { label: "How it works", href: "#how-it-works" },
     { label: "Pricing", href: "#pricing" },

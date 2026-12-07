@@ -15,24 +15,24 @@ const Footer = () => {
               Storefront
             </h1>
             <p className="text-base font-normal text-black/70 sm:max-w-xs">
-              Build beautiful, fully-functional online stores with our AI-powered wizard. 
-              No coding required.
+              Turn your POS into an online store. Drag, drop, pick a theme and start
+              selling. No coding required.
             </p>
           </div>
 
           {/* Column 2: Product header only */}
           <div>
             <LinkGroup header="Product">
-              <NavLink link="/#" label="Features" />
-              <NavLink link="/#" label="Pricing" />
-              <NavLink link="/#" label="Features" />
+              <NavLink link="/#features" label="Features" />
+              <NavLink link="/#demo" label="Live demo" />
+              <NavLink link="/#pricing" label="Pricing" />
             </LinkGroup>
           </div>
 
           {/* Column 3: Storefront header only */}
           <div>
             <LinkGroup header="Storefront">
-              <NavLink link="/#" label="How It Works" />
+              <NavLink link="/#how-it-works" label="How It Works" />
               <NavLink link="/#" label="Templates" />
               <NavLink link="/#" label="Success Stories" />
             </LinkGroup>
@@ -51,7 +51,7 @@ const Footer = () => {
         <div className="border-t border-neutral-200 pt-6">
           <div className="flex items-center justify-between gap-4">
             <div className="text-sm text-neutral-600">
-              © 2025 Storefront. All rights reserved.
+              © {new Date().getFullYear()} Storefront. All rights reserved.
             </div>
 
             <div className="flex items-center gap-4">
