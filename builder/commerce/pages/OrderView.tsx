@@ -21,6 +21,7 @@ export function OrderView({
   const a = order.shippingAddress;
   const firstName = order.customer.name.split(" ")[0];
   const paid = order.paymentStatus === "paid";
+  const refunded = order.refundedTotal ?? 0;
   const awaitingCard = Boolean(order.canPay);
   const confirming = awaitingCard && payment === "return";
   const tokenPath = `/orders/${encodeURIComponent(order.token)}`;
@@ -132,6 +133,12 @@ export function OrderView({
               <dd>{money(order.tax)}</dd>
             </div>
           ) : null}
+          {refunded ? (
+            <div className="flex justify-between font-medium">
+              <dt>Refunded</dt>
+              <dd>−{money(refunded)}</dd>
+            </div>
+          ) : null}
         </dl>
       </section>
 
@@ -139,7 +146,11 @@ export function OrderView({
         <div>
           <h2 className="mb-1 font-semibold">Payment</h2>
           <p style={{ color: "var(--sf-muted)" }}>
-            {paid
+            {refunded
+              ? refunded >= order.total
+                ? "Refunded"
+                : `Paid, ${money(refunded)} refunded`
+              : paid
               ? order.paymentMethod === "card"
                 ? "Paid by card"
                 : "Paid"

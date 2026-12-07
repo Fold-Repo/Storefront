@@ -237,6 +237,22 @@ export interface MerchantOrder extends Omit<StorefrontOrder, "token" | "canPay">
   saleState: "creating" | "created" | "failed" | null;
 }
 
+/** A refund of an online order (money back, optionally with items returned to stock). */
+export interface OrderRefund {
+  id: number;
+  amount: number;
+  currency: string | null;
+  reason: string | null;
+  lines: { productId: number; variantId: number | null; name: string; variantName: string | null; unitPrice: number; quantity: number }[];
+  restock: boolean;
+  provider: "stripe" | "manual";
+  status: "pending" | "succeeded" | "failed";
+  error: string | null;
+  saleReturnId: number | null;
+  posError: string | null;
+  createdAt: string | null;
+}
+
 export interface Address {
   line1: string;
   line2?: string;
@@ -269,6 +285,8 @@ export interface StorefrontOrder {
   paidAt?: string | null;
   /** True for an unpaid card order: the shopper can (re)start payment. */
   canPay?: boolean;
+  /** Money given back so far; the order stays "paid". Older APIs omit it. */
+  refundedTotal?: number;
   createdAt: string | null;
 }
 
@@ -325,6 +343,7 @@ export interface ShopperOrderSummary {
   paymentMethod: string;
   currency: string | null;
   total: number;
+  refundedTotal?: number;
   itemCount: number;
   firstItem: { name: string; image: string | null } | null;
   createdAt: string | null;

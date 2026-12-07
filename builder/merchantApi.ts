@@ -13,6 +13,7 @@ import type {
   DeliveryMethod,
   DiscountCode,
   MerchantOrder,
+  OrderRefund,
   Navigation,
   OrderStatus,
   PageDocument,
@@ -187,6 +188,21 @@ export const merchantApi = {
   /** Confirms payment of a pay-on-delivery order (creates its POS sale), or retries a failed sale. */
   async markOrderPaid(storefrontId: number, orderId: number) {
     return (await apiClient.post<Envelope<MerchantOrder>>(`/storefronts/${storefrontId}/orders/${orderId}/mark-paid`, {})).data.data;
+  },
+
+  async listRefunds(storefrontId: number, orderId: number) {
+    return (await apiClient.get<Envelope<OrderRefund[]>>(`/storefronts/${storefrontId}/orders/${orderId}/refunds`)).data.data;
+  },
+
+  /** Refunds money (card: through Stripe; pay on delivery: cash you give back), optionally returning items to stock. */
+  async refundOrder(
+    storefrontId: number,
+    orderId: number,
+    input: { amount: number; reason?: string; items?: { productId: number; variantId: number | null; quantity: number }[]; restock?: boolean },
+  ) {
+    return (
+      await apiClient.post<Envelope<{ order: MerchantOrder; refund: OrderRefund }>>(`/storefronts/${storefrontId}/orders/${orderId}/refunds`, input)
+    ).data.data;
   },
 
   async setOrderStatus(storefrontId: number, orderId: number, status: OrderStatus) {

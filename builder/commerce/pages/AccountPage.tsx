@@ -209,8 +209,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function paymentLabel(order: ShopperOrderSummary) {
-  if (order.paymentStatus === "refunded") return "Refunded";
-  if (order.paymentStatus === "partially_refunded") return "Partly refunded";
+  const refunded = order.refundedTotal ?? 0;
+  if (refunded > 0) return refunded >= order.total ? "Refunded" : "Partly refunded";
   if (order.paymentStatus === "paid") return "Paid";
   return order.paymentMethod === "card" ? "Awaiting payment" : "Pay on delivery";
 }
