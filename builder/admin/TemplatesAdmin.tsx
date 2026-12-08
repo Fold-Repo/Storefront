@@ -9,6 +9,8 @@ import type { AdminCategory, BuilderPageRecord, CatalogProduct, StorefrontSummar
 import { buildTemplate, suggestMapping, type BuiltTemplate } from "../templates/apply";
 import { TEMPLATES } from "../templates/library";
 import { saveBuiltTemplate } from "../templates/saveToStore";
+import { fromStoredTemplate, type GalleryTemplate } from "../templates/stored";
+import { templateFromStore } from "../templates/fromStore";
 import { TemplatePreview } from "../templates/TemplatePreview";
 import { NICHES, type CategoryMapping, type NicheId, type StoreTemplate, type TemplateContext } from "../templates/types";
 import { toCatalogProduct } from "../templates/preview";
@@ -46,6 +48,32 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
   const [regenerate, setRegenerate] = useState(0);
   const [legacy, setLegacy] = useState<(LegacyConversionResult & { key: number }) | null>(null);
   const [prefill, setPrefill] = useState<{ description: string; niche: NicheId; key: number } | null>(null);
+  const [stored, setStored] = useState<GalleryTemplate[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { user } = useAuth();
+  const isPlatformAdmin = ["admin", "superadmin"].includes(String(user?.role?.name ?? "").toLowerCase());
+
+  const loadStored = () =>
+    merchantApi
+      .listTemplates()
+      .then(rows => setStored(rows.map(fromStoredTemplate).filter((t): t is GalleryTemplate => t !== null)))
+      // Templates in code still work if the saved ones can't be loaded.
+      .catch(() => setStored([]));
+
+  useEffect(() => {
+    loadStored();
+  }, []);
+
+  const removeStored = async (template: GalleryTemplate) => {
+    if (!template.stored || !window.confirm(`Delete the template "${template.name}"? Stores that already used it keep their pages.`)) return;
+    try {
+      await merchantApi.deleteTemplate(template.stored.id);
+      setNotice(`${template.name} deleted.`);
+      await loadStored();
+    } catch (e) {
+      setError(apiErrorMessage(e, "Could not delete the template"));
+    }
+  };
 
   useEffect(() => {
     Promise.all([
@@ -69,7 +97,13 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
     [data, storefront.name],
   );
 
-  const shown = TEMPLATES.filter(t => niche === "all" || t.niche === niche);
+  // The merchant's own templates first, then shared ones from the database, then the built-in ones.
+  const gallery: GalleryTemplate[] = [
+    ...stored.filter(t => t.stored?.mine),
+    ...stored.filter(t => !t.stored?.mine),
+    ...TEMPLATES,
+  ];
+  const shown = gallery.filter(t => niche === "all" || t.niche === niche);
 
   if (error) return <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>;
   if (!data || !context) return <p className="text-sm text-gray-500">Loading templates…</p>;
@@ -98,6 +132,8 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
         onDesigned={built => setAiDesign({ built, key: Date.now() })}
       />
 
+      {notice ? <p className="rounded bg-green-50 p-3 text-sm text-green-800" role="status">{notice}</p> : null}
+
       <h2 className="text-lg font-semibold">Or start from a template</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by type of store">
         {[{ id: "all" as const, label: "All" }, ...NICHES].map(n => (
@@ -115,7 +151,12 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
 
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map(template => {
-          const built = buildTemplate(template, context);
+          let built: BuiltTemplate;
+          try {
+            built = buildTemplate(template, context);
+          } catch {
+            return null; // a saved template too broken to preview
+          }
           return (
             <li key={template.id} className="overflow-hidden rounded-lg border bg-white">
               {/* Mouse shortcut only: the thumbnail holds links, so it can't be a button; the button below is the accessible control. */}
@@ -138,18 +179,41 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
                     {NICHES.find(n => n.id === template.niche)?.label}
                   </span>
                 </div>
+                {template.stored ? (
+                  <p className="mt-1 flex gap-1 text-xs">
+                    <span className="rounded bg-blue-50 px-2 py-0.5 text-blue-700">{template.stored.mine ? "Your template" : "Shared"}</span>
+                    {template.stored.status === "hidden" ? <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-800">Hidden</span> : null}
+                  </p>
+                ) : null}
                 <p className="mt-1 text-sm text-gray-600">{template.tagline}</p>
                 <p className="mt-1 text-xs text-gray-500">
-                  {template.pages.map(p => pageLabel(p.path)).join(" · ")} · {THEME_PRESETS[template.theme.preset].label} theme
+                  {template.pages.map(p => pageLabel(p.path)).join(" · ")} · {THEME_PRESETS[template.theme.preset]?.label ?? "Custom"} theme
                 </p>
-                <button type="button" onClick={() => setSelected(template)} className={`${button} mt-3`}>
-                  Preview and use
-                </button>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => setSelected(template)} className={button}>
+                    Preview and use
+                  </button>
+                  {template.stored && (template.stored.mine || (template.stored.shared && isPlatformAdmin)) ? (
+                    <button type="button" onClick={() => removeStored(template)} className={`${button} text-red-700`}>
+                      Delete
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </li>
           );
         })}
       </ul>
+
+      <SaveAsTemplateForm
+        storefront={storefront}
+        data={data}
+        canShare={isPlatformAdmin}
+        onSaved={name => {
+          setNotice(`${name} saved. It's in the templates above.`);
+          loadStored();
+        }}
+      />
 
       {aiDesign ? (
         <ApplyTemplateDialog
@@ -577,5 +641,111 @@ function AiDesignForm({
         </div>
       </form>
     </section>
+  );
+}
+
+/** Saves this store's page drafts, theme and menus as a template (the merchant's own, or shared by a platform admin). */
+function SaveAsTemplateForm({
+  storefront,
+  data,
+  canShare,
+  onSaved,
+}: {
+  storefront: StorefrontSummary;
+  data: StoreData;
+  canShare: boolean;
+  onSaved: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(`${storefront.name} template`);
+  const [niche, setNiche] = useState<NicheId>("general");
+  const [tagline, setTagline] = useState("");
+  const [shared, setShared] = useState(false);
+  const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
+
+  async function save() {
+    setState({ status: "saving" });
+    try {
+      const pages = [];
+      for (const record of data.pages) {
+        const page = await merchantApi.getPage(storefront.id, record.path);
+        if (page?.draft) pages.push({ path: page.path, title: page.title, document: page.draft });
+      }
+      if (!pages.some(p => p.path === "/")) {
+        setState({ status: "error", message: "Save a home page first: a template starts from the home page." });
+        return;
+      }
+      const template = templateFromStore({
+        storeName: storefront.name,
+        theme: storefront.themeDraft ?? storefront.theme,
+        navigation: storefront.navigation,
+        pages,
+        categories: data.categories.map(c => ({ slug: c.slug, name: c.name })),
+      });
+      await merchantApi.createTemplate({ name: name.trim(), niche, tagline: tagline.trim(), template, shared: canShare && shared });
+      setState({ status: "idle" });
+      setOpen(false);
+      onSaved(name.trim());
+    } catch (e) {
+      setState({ status: "error", message: apiErrorMessage(e, "Could not save the template") });
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="rounded-lg border bg-white p-4 text-sm">
+        <p className="font-medium">Reuse this design</p>
+        <p className="mt-1 text-gray-600">Save this store&apos;s pages, theme and menus as a template to start another store from it.</p>
+        <button type="button" className={`${button} mt-3`} onClick={() => setOpen(true)}>
+          Save this store as a template
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="space-y-3 rounded-lg border bg-white p-4 text-sm"
+      onSubmit={e => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <p className="font-medium">Save this store as a template</p>
+      <p className="text-gray-600">Uses your saved drafts. Your categories become slots that each store maps to its own categories.</p>
+      <label className="block">
+        <span className="mb-1 block text-gray-600">Name</span>
+        <input className={fieldInput} value={name} maxLength={80} required onChange={e => setName(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-gray-600">Type of store</span>
+        <select className={fieldInput} value={niche} onChange={e => setNiche(e.target.value as NicheId)}>
+          {NICHES.map(n => (
+            <option key={n.id} value={n.id}>
+              {n.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-gray-600">One-line description (optional)</span>
+        <input className={fieldInput} value={tagline} maxLength={200} onChange={e => setTagline(e.target.value)} />
+      </label>
+      {canShare ? (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} />
+          Share with every store (platform admin)
+        </label>
+      ) : null}
+      {state.status === "error" ? <p className="rounded bg-red-50 p-2 text-red-700" role="alert">{state.message}</p> : null}
+      <div className="flex gap-2">
+        <button type="submit" className={primaryButton} disabled={state.status === "saving" || !name.trim()}>
+          {state.status === "saving" ? "Saving…" : "Save template"}
+        </button>
+        <button type="button" className={button} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

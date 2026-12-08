@@ -10,6 +10,8 @@ import type {
   AdminProduct,
   AdminProductInput,
   BuilderPageRecord,
+  ContactMessage,
+  ContactMessagePage,
   DeliveryMethod,
   DiscountCode,
   MerchantOrder,
@@ -21,6 +23,8 @@ import type {
   ProductStatus,
   PageVersion,
   StorefrontSummary,
+  StoredTemplate,
+  StoredTemplateInput,
   TaxSettings,
   ThemeSettings,
   WhatsAppSettings,
@@ -167,6 +171,36 @@ export const merchantApi = {
 
   async deleteCategory(storefrontId: number, id: number) {
     await apiClient.delete(`/storefronts/${storefrontId}/catalog/categories/${id}`);
+  },
+
+  async listTemplates() {
+    return (await apiClient.get<Envelope<StoredTemplate[]>>("/storefront-templates")).data.data;
+  },
+
+  async createTemplate(input: StoredTemplateInput) {
+    return (await apiClient.post<Envelope<StoredTemplate>>("/storefront-templates", input)).data.data;
+  },
+
+  async updateTemplate(id: number, input: Partial<StoredTemplateInput>) {
+    return (await apiClient.patch<Envelope<StoredTemplate>>(`/storefront-templates/${id}`, input)).data.data;
+  },
+
+  async deleteTemplate(id: number) {
+    await apiClient.delete(`/storefront-templates/${id}`);
+  },
+
+  async listMessages(storefrontId: number, { page = 1, unread = false }: { page?: number; unread?: boolean } = {}) {
+    return (
+      await apiClient.get<Envelope<ContactMessagePage>>(`/storefronts/${storefrontId}/messages`, { params: { page, unread: unread || undefined } })
+    ).data.data;
+  },
+
+  async setMessageRead(storefrontId: number, id: number, read: boolean) {
+    return (await apiClient.patch<Envelope<ContactMessage>>(`/storefronts/${storefrontId}/messages/${id}`, { read })).data.data;
+  },
+
+  async deleteMessage(storefrontId: number, id: number) {
+    await apiClient.delete(`/storefronts/${storefrontId}/messages/${id}`);
   },
 
   /** Drops the live store's cached pages and catalog so changes show on the next visit. */

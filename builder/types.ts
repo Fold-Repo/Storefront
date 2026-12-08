@@ -426,3 +426,51 @@ export interface WhatsAppSettings {
   template: string | null;
   language: string;
 }
+
+/** A message a shopper sent through a store's contact form. */
+export interface ContactMessage {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  message: string;
+  /** Page the form was on, e.g. "/contact". */
+  pagePath: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface ContactMessagePage {
+  messages: ContactMessage[];
+  total: number;
+  unread: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * A template kept in the database (GET /storefront-templates): shared with
+ * every store (added by platform admins) or the merchant's own.
+ * `template` is the StoreTemplate body (theme, categorySlots, pages, navigation).
+ */
+export interface StoredTemplate {
+  id: number;
+  name: string;
+  niche: string;
+  tagline: string;
+  shared: boolean;
+  mine: boolean;
+  status: "published" | "hidden";
+  template: unknown;
+  createdAt: string;
+}
+
+export interface StoredTemplateInput {
+  name: string;
+  niche: string;
+  tagline?: string;
+  template: unknown;
+  /** Platform admins only: show it to every store. */
+  shared?: boolean;
+  status?: "published" | "hidden";
+}
