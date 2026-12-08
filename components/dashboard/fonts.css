@@ -1,0 +1,10 @@
+/* Stitch type system, self-hosted (no font download at build time). */
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+.dashboard-font-sans {
+  --font-dashboard-sans: "Inter Variable", "Inter";
+}
+.dashboard-font-mono {
+  --font-dashboard-mono: "JetBrains Mono";
+}

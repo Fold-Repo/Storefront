@@ -1,5 +1,10 @@
-import { Inter, JetBrains_Mono } from "next/font/google";
+import "./fonts.css";
 
-/** Stitch type system: Inter for UI, JetBrains Mono for order ids and SKUs. */
-export const dashboardSans = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-dashboard-sans", display: "swap" });
-export const dashboardMono = JetBrains_Mono({ subsets: ["latin"], weight: ["500"], variable: "--font-dashboard-mono", display: "swap" });
+/**
+ * Stitch type system: Inter for UI, JetBrains Mono for order ids and SKUs.
+ * Self-hosted from @fontsource rather than next/font/google, whose build-time
+ * download breaks Turbopack builds on Netlify. Same shape as next/font
+ * (`.variable` is a class that sets the CSS variable), so callers are unchanged.
+ */
+export const dashboardSans = { variable: "dashboard-font-sans" } as const;
+export const dashboardMono = { variable: "dashboard-font-mono" } as const;
