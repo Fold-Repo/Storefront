@@ -9,10 +9,17 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-// Main domain (your platform domain)
-// Use NEXT_PUBLIC_ prefix for client-side access, fallback to dfoldlab.co.uk
-const MAIN_DOMAIN = process.env.NEXT_PUBLIC_MAIN_DOMAIN || process.env.MAIN_DOMAIN || 'dfoldlab.co.uk';
+// Main domain (your platform domain): stores live at <handle>.<MAIN_DOMAIN>.
+const MAIN_DOMAIN = process.env.NEXT_PUBLIC_MAIN_DOMAIN || process.env.MAIN_DOMAIN || 'storefonte.com';
 const STOREFRONT_DOMAIN = process.env.NEXT_PUBLIC_STOREFRONT_DOMAIN || process.env.STOREFRONT_DOMAIN || MAIN_DOMAIN;
+// Earlier platform domains whose store subdomains keep working (comma-separated).
+const LEGACY_DOMAINS = (process.env.NEXT_PUBLIC_LEGACY_DOMAINS ?? 'dfoldlab.co.uk')
+    .split(',')
+    .map(d => d.trim().toLowerCase())
+    .filter(Boolean);
+const PLATFORM_DOMAINS = Array.from(new Set([MAIN_DOMAIN, STOREFRONT_DOMAIN, ...LEGACY_DOMAINS])).filter(d => d !== 'localhost');
+// Subdomains of a platform domain that are never stores (stores.<domain> is where merchants' own domains point).
+const RESERVED_SUBDOMAINS = new Set(['www', 'app', 'api', 'stores']);
 
 export default async function middleware(request: NextRequest) {
     return proxy(request);
@@ -66,14 +73,11 @@ export async function proxy(request: NextRequest) {
 
     // Improved subdomain extraction: handle localhost and production domains
     // For subdomain.localhost pattern in development, extract the subdomain
-    const subdomain = localhostSubdomain || (isLocalhost ? null : extractSubdomain(hostname, MAIN_DOMAIN));
+    const subdomain = localhostSubdomain || (isLocalhost ? null : extractSubdomain(hostname));
 
     // Also treat .netlify.app technical domains as the main domain to avoid misrouting
     // We also check a hardcoded fallback if MAIN_DOMAIN is missing or set to localhost
-    const isMainDomain = hostWithoutPort === MAIN_DOMAIN ||
-        hostWithoutPort === `www.${MAIN_DOMAIN}` ||
-        hostWithoutPort === 'dfoldlab.co.uk' ||
-        hostWithoutPort === 'www.dfoldlab.co.uk' ||
+    const isMainDomain = PLATFORM_DOMAINS.some(d => hostWithoutPort === d || hostWithoutPort === `www.${d}`) ||
         hostWithoutPort.endsWith('.netlify.app');
 
     // Log for debugging
@@ -100,10 +104,8 @@ export async function proxy(request: NextRequest) {
 
     // Check if it's a custom domain (not localhost, not main domain, no subdomain pattern)
     const isCustomDomain = !isLocalhost && !isMainDomain && !subdomain &&
-        hostWithoutPort !== MAIN_DOMAIN &&
-        hostWithoutPort !== 'dfoldlab.co.uk' &&
         !hostWithoutPort.endsWith('.netlify.app') &&
-        !hostWithoutPort.includes(STOREFRONT_DOMAIN);
+        !PLATFORM_DOMAINS.some(d => hostWithoutPort === d || hostWithoutPort.endsWith(`.${d}`));
 
     // If no subdomain and not a custom domain, it's the main platform
     if (!subdomain && !isCustomDomain) {
@@ -142,28 +144,17 @@ export async function proxy(request: NextRequest) {
 }
 
 /**
- * Extract subdomain from hostname
+ * Store handle from <handle>.<platform domain> (current or legacy), or null.
  */
-function extractSubdomain(hostname: string, mainDomain: string): string | null {
-    // Remove port if present
-    const host = hostname.split(':')[0];
-
-    // Check against configured MAIN_DOMAIN
-    if (mainDomain !== 'localhost' && host.endsWith(`.${mainDomain}`)) {
-        const subdomain = host.replace(`.${mainDomain}`, '');
-        if (subdomain && subdomain !== 'www' && subdomain !== 'app' && subdomain !== 'api') {
-            return subdomain;
+function extractSubdomain(hostname: string): string | null {
+    const host = hostname.split(':')[0].toLowerCase();
+    for (const domain of PLATFORM_DOMAINS) {
+        if (host.endsWith(`.${domain}`)) {
+            const subdomain = host.slice(0, -(domain.length + 1));
+            if (subdomain && !subdomain.includes('.') && !RESERVED_SUBDOMAINS.has(subdomain)) return subdomain;
+            return null;
         }
     }
-
-    // Hardcoded fallback for production domain
-    if (host.endsWith('.dfoldlab.co.uk')) {
-        const subdomain = host.replace('.dfoldlab.co.uk', '');
-        if (subdomain && subdomain !== 'www' && subdomain !== 'app' && subdomain !== 'api') {
-            return subdomain;
-        }
-    }
-
     return null;
 }
 

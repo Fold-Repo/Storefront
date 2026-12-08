@@ -234,6 +234,21 @@ Goal: shoppers sign in with a one-time code or link sent to their email (and lat
 ### Phase 5 — Hardening
 - Analytics events (view/add‑to‑cart/checkout/purchase), SEO (sitemap, product JSON‑LD), performance budgets, e2e tests (Playwright: full purchase journey with Stripe test mode), custom domains via existing Cloudflare service.
 
+### Platform domain and merchants' own domains
+- [x] Platform domain is **storefonte.com**: stores live at `<handle>.storefonte.com`. `dfoldlab.co.uk` stays as a legacy domain (`NEXT_PUBLIC_LEGACY_DOMAINS`), so existing store addresses keep working. `stores` is a reserved handle.
+- [x] Merchants connect their own domain in **Store → Domain** (Cloudflare for SaaS custom hostnames on the storefonte.com zone):
+  - `POST /storefronts/:id/domain {domain}` registers the hostname and saves it as `pending`; the screen shows `CNAME <domain> → stores.storefonte.com` (ALIAS for a bare domain) and the ownership TXT record.
+  - `GET /storefronts/:id/domain` (polled every 15 s while pending, at most one Cloudflare check per 10 s) and a 3-minute background job flip it to `active`. Only active domains route shoppers, are used as the store's address and are accepted as payment return origins.
+  - `DELETE /storefronts/:id/domain` removes it from Cloudflare and the store. Live-store caches for the domain are dropped on activation and removal.
+  - `PATCH /storefronts/:id {custom_domain}` no longer sets a domain directly (400 `USE_DOMAIN_SETTINGS`). Domains set before this keep working.
+  - Local: `STOREFRONT_DEV_DOMAINS=true` (in `npm run dev:local`) activates a connected domain after 5 seconds.
+- **To go live** (one-off, in Cloudflare and env):
+  1. Add storefonte.com to Cloudflare. DNS: `A @`, `A *` and `A stores` → server IP, proxied. Wildcard Cloudflare Origin Certificate for `storefonte.com, *.storefonte.com` on the server's nginx, SSL mode Full (strict).
+  2. SSL/TLS → Custom Hostnames: enable Cloudflare for SaaS, fallback origin `stores.storefonte.com`.
+  3. API token with *SSL and Certificates: Edit* on the zone. Backend env: `STOREFRONT_CF_API_TOKEN`, `STOREFRONT_CF_ZONE_ID`, `STOREFRONT_ROOT_DOMAINS=storefonte.com,dfoldlab.co.uk`. Storefront: `NEXT_PUBLIC_MAIN_DOMAIN=storefonte.com`.
+  4. nginx must accept any Host (merchant domains arrive with their own Host header) and send it to the storefront app.
+- Not yet: apex proxying for bare domains (Cloudflare Enterprise), the old site's Netlify domain page (`/dashboard/domains`) still serves legacy Firebase sites.
+
 ## 7. Backend API additions (summary)
 
 | Endpoint | Auth | Purpose |

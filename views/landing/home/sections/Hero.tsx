@@ -116,7 +116,7 @@ export const Hero = ({ onTryDemo }: { onTryDemo: () => void }) => {
               <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <span className="ml-3 truncate rounded-md bg-slate-100 px-3 py-0.5 text-[11px] text-slate-500">
-                adeandco.dfoldlab.co.uk
+                adeandco.storefonte.com
               </span>
             </div>
             <div

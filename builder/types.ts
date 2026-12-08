@@ -298,6 +298,29 @@ export interface CatalogPage<T> {
   meta: { page: number; limit: number; total: number; pages: number };
 }
 
+/** The merchant's own domain and what is left to set it up (GET /storefronts/:id/domain). */
+export type DomainStatus = "none" | "pending" | "active" | "failed";
+
+export interface DomainRecord {
+  type: "CNAME" | "ALIAS" | "TXT";
+  name: string;
+  value: string;
+  note: string | null;
+}
+
+export interface StoreDomain {
+  /** False when the server has no domain provider configured. */
+  available: boolean;
+  domain: string | null;
+  status: DomainStatus;
+  /** A bare domain (yourshop.com), which needs an ALIAS record instead of a CNAME. */
+  apex: boolean;
+  target: string | null;
+  records: DomainRecord[];
+  message: string | null;
+  checkedAt: string | null;
+}
+
 export interface StorefrontSummary {
   id: number;
   handle: string;
