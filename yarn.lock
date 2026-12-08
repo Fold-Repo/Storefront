@@ -1992,6 +1992,13 @@
   resolved "https://registry.npmjs.org/@opentelemetry/api/-/api-1.10.0.tgz"
   integrity sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==
 
+"@playwright/test@^1.51.1", "@playwright/test@^1.65.2":
+  version "1.65.2"
+  resolved "https://registry.npmjs.org/@playwright/test/-/test-1.65.2.tgz"
+  integrity sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==
+  dependencies:
+    playwright "1.65.2"
+
 "@preact/signals-core@^1.10.0":
   version "1.14.5"
   resolved "https://registry.npmjs.org/@preact/signals-core/-/signals-core-1.14.5.tgz"
@@ -5778,6 +5785,18 @@ picomatch@^2.3.1:
   version "4.0.7"
   resolved "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz"
   integrity sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==
+
+playwright-core@1.65.2:
+  version "1.65.2"
+  resolved "https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.2.tgz"
+  integrity sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==
+
+playwright@1.65.2:
+  version "1.65.2"
+  resolved "https://registry.npmjs.org/playwright/-/playwright-1.65.2.tgz"
+  integrity sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==
+  dependencies:
+    playwright-core "1.65.2"
 
 possible-typed-array-names@^1.0.0:
   version "1.1.0"

@@ -43,3 +43,8 @@ next-env.d.ts
 
 # deployment scripts (server-specific, don't commit)
 /deploy/
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
