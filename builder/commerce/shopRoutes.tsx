@@ -113,7 +113,15 @@ export async function renderShopPage(
     case "order": {
       // ?payment=return|cancelled|failed is set by the payment page redirect (or by checkout when payment could not start).
       const payment = first(searchParams.payment);
-      const order = await catalogApi.order(key, route.token, { check: payment === "return" }).catch(() => null);
+      let order;
+      try {
+        order = await catalogApi.order(key, route.token, { check: payment === "return" });
+      } catch (error) {
+        // The order exists but couldn't be loaded (API down or busy): say so instead of "not found",
+        // so a shopper who just paid doesn't think their order is gone.
+        console.error("storefront order load failed", error);
+        return frame(<OrderUnavailable />);
+      }
       if (!order) notFound();
       return frame(<OrderView order={order} storeName={storefront.name} storefrontKey={key} payment={payment} />);
     }
@@ -122,6 +130,21 @@ export async function renderShopPage(
     case "account-reset":
       return frame(<ResetPasswordPage storefrontKey={key} token={first(searchParams.token)} />);
   }
+}
+
+function OrderUnavailable() {
+  return (
+    <div className="mx-auto max-w-xl px-6 py-16 text-center">
+      <h1 className="text-2xl font-semibold">We couldn&apos;t load your order just now</h1>
+      <p className="mt-3 opacity-80">
+        Your order and any payment are safe. Please refresh this page in a moment.
+      </p>
+      {/* A plain link re-requests the page, so a paid order is checked again. */}
+      <a href="" className="mt-6 inline-block rounded px-5 py-2.5 font-semibold underline">
+        Refresh
+      </a>
+    </div>
+  );
 }
 
 function paymentMethodsOf(storefront: StorefrontSummary): PaymentMethod[] {

@@ -213,6 +213,17 @@ Not done / limits:
 - No Stripe refund webhook: a refund Stripe reports as pending stays pending in the list. No retry for a refund that reached Stripe but failed to record in the POS (`pos_error` is stored).
 - WhatsApp: messages are charged per Meta's pricing, and the opt-in wording and template category should be checked against Meta's current rules before launch; no delivery status or reply handling for these messages.
 
+#### Phase 3 — next slice: passwordless shopper sign-in (planned)
+Goal: shoppers sign in with a one-time code or link sent to their email (and later WhatsApp), so there are no passwords to forget, reset or leak. It also verifies the email, which closes the "no email verification" gap above.
+- [ ] `storefront_login_codes`: store, email, hashed 6-digit code + hashed link token, expires in 10 minutes, attempts count, used_at. A new request replaces the old code; 5 wrong tries burn it.
+- [ ] `POST /public/storefront/:key/account/code { email }` always answers the same way (no account enumeration) and sends "Your sign-in code for {store}" with the code and a one-click link (`/account?code=…`). Rate limited per IP and per email (reuse `STOREFRONT_AUTH_RATE_LIMIT`, plus at most 1 per minute and 10 per day per email).
+- [ ] `POST …/account/code/verify { email, code | token }` signs the shopper in (same shopper JWT and `token_version` as today). If the email has no account yet, it creates one on first sign-in, so "register" disappears; past guest orders with that email are linked to the new account (orders already store the email).
+- [ ] Storefront `/account`: one email box → "Send code" → code input (paste or 6 boxes) with resend after 60s; the email link signs in directly. Checkout: "Sign in to see your saved details" uses the same flow inline; guest checkout stays.
+- [ ] Orders page in the account lists every order for that email; each order page (`/orders/:token`) offers "Sign in to see all your orders".
+- [ ] Merchant setting `accounts.signIn: "code" | "password" | "both"` (default `code` for new stores). Existing password accounts keep working; password reset stays only while passwords are on.
+- [ ] Later: WhatsApp code delivery through the store's connected number (Authentication template), for shoppers who gave a mobile number.
+- Tests: code expiry, single use, attempts limit, no enumeration, rate limits, guest-order linking, JWT revocation via `token_version`.
+
 ### Phase 4 — Templates & AI (2 weeks)
 - Store template gallery per niche (fashion, food, electronics, beauty…), "apply template" with data mapping.
 - AI generator v2: wizard → Claude outputs **page JSON + theme tokens** validated against the component registry (no raw HTML).
