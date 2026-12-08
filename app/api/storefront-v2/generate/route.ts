@@ -41,7 +41,7 @@ async function backend<T>(path: string, authorization: string): Promise<{ status
 
 let client: Anthropic | null = null;
 
-/** One structured-output request; the SDK in this app predates typed `output_config`, so the params are cast. */
+/** One structured-output request, streamed so the large `max_tokens` doesn't hit HTTP timeouts. */
 const complete: CompleteFn = async ({ system, messages, schema }) => {
   client ??= new Anthropic();
   const stream = client.beta.messages.stream({
@@ -53,7 +53,7 @@ const complete: CompleteFn = async ({ system, messages, schema }) => {
     output_config: { effort: "medium", format: { type: "json_schema", schema } },
     system,
     messages,
-  } as unknown as Parameters<Anthropic["beta"]["messages"]["stream"]>[0]);
+  });
   const message = await stream.finalMessage();
   const text = message.content.map(block => (block.type === "text" ? block.text : "")).join("");
   return { stopReason: message.stop_reason, text };
