@@ -176,7 +176,8 @@ export const runCampaign = async (
   campaignId: number,
   data: RunCampaignInput,
   businessId: number
-): Promise<ApiResponse<{ total: number; sent: number; failed: number; errors: any[] }>> => {
+): Promise<ApiResponse<MarketingCampaign>> => {
+  // Returns as soon as sending starts; the campaign's counters show progress.
   const response = await apiClient.post(ENDPOINT.WHATSAPP.MARKETING.CAMPAIGNS.RUN(businessId, String(campaignId)), data);
   return response.data;
 };

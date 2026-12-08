@@ -31,6 +31,8 @@ import type {
   CampaignFilters,
   CreateCampaignInput,
   RunCampaignInput,
+  MarketingCampaign,
+  PaginatedResponse,
 } from "@/types/whatsapp";
 
 // Overview
@@ -192,12 +194,17 @@ export function useImportSubscribers() {
 }
 
 // Campaigns
-export function useCampaigns(businessId: number, filters?: Omit<CampaignFilters, "business_id">) {
+export function useCampaigns(
+  businessId: number,
+  filters?: Omit<CampaignFilters, "business_id">,
+  options?: { refetchInterval?: (data: PaginatedResponse<MarketingCampaign> | undefined) => number | false },
+) {
   return useQuery({
     queryKey: ["whatsapp", "campaigns", businessId, filters],
     queryFn: () => getCampaigns({ business_id: businessId, ...filters }),
     enabled: !!businessId,
     select: (response) => response.data,
+    refetchInterval: options?.refetchInterval ? (query) => options.refetchInterval!(query.state.data?.data) : undefined,
   });
 }
 
@@ -223,8 +230,9 @@ export function useCreateCampaign() {
 export function useRunCampaign(businessId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ campaignId, phoneNumberId }: { campaignId: number; phoneNumberId: string }) =>
-      runCampaign(campaignId, { phone_number_id: phoneNumberId }, businessId),
+    // Without phoneNumberId the server uses the business's connected number.
+    mutationFn: ({ campaignId, phoneNumberId }: { campaignId: number; phoneNumberId?: string }) =>
+      runCampaign(campaignId, phoneNumberId ? { phone_number_id: phoneNumberId } : {}, businessId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "campaigns"] });
     },

@@ -38,7 +38,7 @@ export type SessionStep =
 export type PaymentStatus = 'unpaid' | 'awaiting_payment' | 'paid';
 export type FulfillmentType = 'pickup' | 'delivery';
 export type SubscriberStatus = 'pending' | 'opted_in' | 'opted_out';
-export type CampaignStatus = 'draft' | 'scheduled' | 'running' | 'completed' | 'failed';
+export type CampaignStatus = 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'cancelled' | 'failed';
 
 export interface WhatsAppSession {
   session_id: string;
@@ -265,7 +265,8 @@ export interface CreateCampaignInput {
 }
 
 export interface RunCampaignInput {
-  phone_number_id: string;
+  /** Optional: defaults to the business's connected number. */
+  phone_number_id?: string;
 }
 
 // API Response Types

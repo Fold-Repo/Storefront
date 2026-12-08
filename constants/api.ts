@@ -78,20 +78,19 @@ export const ENDPOINT = {
             GET: (sessionId: string) => `/whatsapp/sessions/${sessionId}`,
             CART: (sessionId: string) => `/whatsapp/sessions/${sessionId}/cart`,
         },
+        // The backend scopes these to the signed-in user's business (business_id is also sent as a query/body field).
         MARKETING: {
             SUBSCRIBERS: {
-                LIST: (businessId: string | number) => `/whatsapp/marketing/business/${businessId}/subscribers`,
-                CREATE: (businessId: string | number) => `/whatsapp/marketing/business/${businessId}/subscribers`,
-                UPDATE: (businessId: string | number, phone: string) => `/whatsapp/marketing/business/${businessId}/subscribers/${phone}`,
-                DELETE: (businessId: string | number, phone: string) => `/whatsapp/marketing/business/${businessId}/subscribers/${phone}`,
-                IMPORT: (businessId: string | number) => `/whatsapp/marketing/business/${businessId}/subscribers/import`,
+                LIST: (_businessId: string | number) => `/whatsapp/marketing/subscribers`,
+                CREATE: (_businessId: string | number) => `/whatsapp/marketing/subscribers`,
+                UPDATE: (_businessId: string | number, id: string) => `/whatsapp/marketing/subscribers/${id}`,
+                IMPORT: (_businessId: string | number) => `/whatsapp/marketing/subscribers/import`,
             },
             CAMPAIGNS: {
-                LIST: (businessId: string | number) => `/whatsapp/marketing/business/${businessId}/campaigns`,
-                CREATE: (businessId: string | number) => `/whatsapp/marketing/business/${businessId}/campaigns`,
-                GET: (businessId: string | number, campaignId: string) => `/whatsapp/marketing/business/${businessId}/campaigns/${campaignId}`,
-                UPDATE: (businessId: string | number, campaignId: string) => `/whatsapp/marketing/business/${businessId}/campaigns/${campaignId}`,
-                RUN: (businessId: string | number, campaignId: string) => `/whatsapp/marketing/business/${businessId}/campaigns/${campaignId}/run`,
+                LIST: (_businessId: string | number) => `/whatsapp/marketing/campaigns`,
+                CREATE: (_businessId: string | number) => `/whatsapp/marketing/campaigns`,
+                GET: (businessId: string | number, campaignId: string) => `/whatsapp/marketing/campaigns/${campaignId}?business_id=${businessId}`,
+                RUN: (_businessId: string | number, campaignId: string) => `/whatsapp/marketing/campaigns/${campaignId}/run`,
             },
         },
         SERVICE_TOKENS: {

@@ -22,7 +22,13 @@ export default function WhatsAppCampaignsPage() {
   const businessId = user?.business_id;
   
   // Get campaigns query
-  const { data: campaignsData, isLoading: loading } = useCampaigns(businessId || 0);
+  const { data: campaignsData, isLoading: loading } = useCampaigns(businessId || 0, undefined, {
+    // Campaigns send in the background: refresh while one is running or due.
+    refetchInterval: (data) => {
+      const list = data?.campaigns || data?.items || [];
+      return list.some((c: MarketingCampaign) => c.status === "running" || c.status === "scheduled") ? 5000 : false;
+    },
+  });
   // Handle PaginatedResponse structure - campaigns can be in campaigns property or items property
   // PaginatedResponse has: campaigns?, items?, sessions?, pagination
   const campaigns: MarketingCampaign[] = campaignsData?.campaigns || campaignsData?.items || [];
@@ -62,7 +68,8 @@ export default function WhatsAppCampaignsPage() {
         name: formData.name,
         description: formData.description || undefined,
         template_name: formData.template_name,
-        scheduled_at: formData.scheduled_at || undefined,
+        // datetime-local has no time zone: send the moment the merchant meant, in UTC.
+        scheduled_at: formData.scheduled_at ? new Date(formData.scheduled_at).toISOString() : undefined,
       });
       showSuccess("Campaign created successfully");
       setFormData({ name: "", description: "", template_name: "", scheduled_at: "" });
@@ -80,23 +87,13 @@ export default function WhatsAppCampaignsPage() {
       return;
     }
 
+    if (!window.confirm("Send this campaign to all matching subscribers now?")) return;
+
     setRunning(campaignId);
     try {
-      // Get phone number ID from user or settings - for now using a placeholder
-      // You may need to get this from WhatsApp settings or number selection
-      const phoneNumberId = ""; // TODO: Get from WhatsApp settings or number selection
-      
-      if (!phoneNumberId) {
-        showError("Phone number ID is required. Please connect a WhatsApp number first.");
-        setRunning(null);
-        return;
-      }
-
-      await runCampaignMutation.mutateAsync({
-        campaignId: parseInt(campaignId),
-        phoneNumberId,
-      });
-      showSuccess("Campaign started successfully");
+      // The server sends from the business's connected WhatsApp number.
+      await runCampaignMutation.mutateAsync({ campaignId: parseInt(campaignId) });
+      showSuccess("Campaign started. Progress updates here as messages go out.");
     } catch (error: unknown) {
       showError(error instanceof Error ? error.message : "Failed to run campaign");
     } finally {
@@ -216,14 +213,14 @@ export default function WhatsAppCampaignsPage() {
                     </span>
                   )}
                 </div>
-                {(campaign.status === 'draft' || campaign.status === 'scheduled') && (
+                {(campaign.status === 'draft' || campaign.status === 'scheduled' || campaign.status === 'paused') && (
                   <Button
                     onClick={() => handleRunCampaign(String(campaign.id))}
                     className="bg-green-600 hover:bg-green-700 text-white flex items-center gap-2"
                     loading={running === String(campaign.id)}
                   >
                     <PlayIcon className="w-4 h-4" />
-                    Run Now
+                    {campaign.status === 'paused' ? 'Resume' : 'Run Now'}
                   </Button>
                 )}
               </div>
@@ -295,7 +292,7 @@ export default function WhatsAppCampaignsPage() {
                     className="w-full"
                   />
                   <p className="text-xs text-gray-500 mt-1">
-                    Leave empty to run immediately
+                    Leave empty to save as a draft and send it with Run Now. Scheduled campaigns send automatically.
                   </p>
                 </div>
               </div>
