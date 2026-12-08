@@ -6,6 +6,7 @@
 import { isAxiosError } from "axios";
 import apiClient from "@/lib/apiClient";
 import type {
+  AiCredits,
   AdminCategory,
   AdminProduct,
   AdminProductInput,
@@ -187,6 +188,20 @@ export const merchantApi = {
 
   async deleteTemplate(id: number) {
     await apiClient.delete(`/storefront-templates/${id}`);
+  },
+
+  async getAiCredits() {
+    return (await apiClient.get<Envelope<AiCredits>>("/storefront-ai/credits")).data.data;
+  },
+
+  /** Starts Stripe Checkout for a credit pack; the browser goes to the returned url. */
+  async buyAiCredits(packId: string, returnUrl: string) {
+    return (await apiClient.post<Envelope<{ url: string }>>("/storefront-ai/credits/checkout", { packId, returnUrl })).data.data;
+  },
+
+  /** After Checkout: adds the pack's credits once it is paid. */
+  async confirmAiCredits(sessionId: string) {
+    return (await apiClient.post<Envelope<{ granted: number; pending?: boolean; total: number }>>("/storefront-ai/credits/confirm", { sessionId })).data.data;
   },
 
   async listMessages(storefrontId: number, { page = 1, unread = false }: { page?: number; unread?: boolean } = {}) {

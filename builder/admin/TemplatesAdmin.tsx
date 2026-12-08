@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "../editor/Dialog";
 import { apiErrorMessage, merchantApi } from "../merchantApi";
 import { THEME_PRESETS } from "../theme";
-import type { AdminCategory, BuilderPageRecord, CatalogProduct, StorefrontSummary } from "../types";
+import type { AdminCategory, AiCredits, BuilderPageRecord, CatalogProduct, StorefrontSummary } from "../types";
 import { buildTemplate, suggestMapping, type BuiltTemplate } from "../templates/apply";
 import { TEMPLATES } from "../templates/library";
 import { saveBuiltTemplate } from "../templates/saveToStore";
@@ -523,6 +523,37 @@ function AiDesignForm({
   const [state, setState] = useState<{ status: "idle" } | { status: "working" } | { status: "error"; message: string }>({ status: "idle" });
   const handled = useRef(regenerate);
   const sectionRef = useRef<HTMLElement>(null);
+  const [credits, setCredits] = useState<AiCredits | null>(null);
+  const [notice, setNotice] = useState("");
+
+  // The balance, and a pack bought in Checkout (we come back with ?credits_session=…).
+  useEffect(() => {
+    let cancelled = false;
+    const url = new URL(window.location.href);
+    const session = url.searchParams.get("credits_session");
+    async function load() {
+      if (session) {
+        url.searchParams.delete("credits_session");
+        window.history.replaceState(null, "", url.toString());
+        try {
+          const result = await merchantApi.confirmAiCredits(session);
+          if (!cancelled) setNotice(result.pending ? "Your payment is still processing; your credits will appear shortly." : result.granted ? `Added ${result.granted} AI credits.` : "");
+        } catch (e) {
+          if (!cancelled) setNotice(apiErrorMessage(e, "Could not add your credits"));
+        }
+      }
+      try {
+        const balance = await merchantApi.getAiCredits();
+        if (!cancelled) setCredits(balance);
+      } catch {
+        // Older backends have no credits endpoint; the form still works.
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!prefill) return;
@@ -539,9 +570,11 @@ function AiDesignForm({
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ storefrontId: storefront.id, brief: { ...brief, ...(useColor ? { primaryColor: color } : {}) } }),
       });
-      const body = (await res.json().catch(() => ({}))) as { data?: BuiltTemplate; error?: string };
+      const body = (await res.json().catch(() => ({}))) as { data?: BuiltTemplate; error?: string; credits?: AiCredits | null };
+      if (body.credits) setCredits(c => (c ? { ...c, ...body.credits } : c));
       if (!res.ok || !body.data) throw new Error(body.error || "Could not design your store");
       setState({ status: "idle" });
+      setNotice("");
       onDesigned(body.data);
     } catch (e) {
       setState({ status: "error", message: e instanceof Error ? e.message : "Could not design your store" });
@@ -558,6 +591,8 @@ function AiDesignForm({
   }, [regenerate]);
 
   const working = state.status === "working";
+  const sitePrice = credits?.prices.find(p => p.action === "site")?.credits ?? null;
+  const costLabel = credits?.firstSiteFree ? " · free" : sitePrice !== null ? ` · ${sitePrice} credits` : "";
   return (
     <section ref={sectionRef} className="rounded-lg border bg-white p-5" aria-labelledby="ai-design-heading">
       <h2 id="ai-design-heading" className="text-lg font-semibold">
@@ -633,14 +668,70 @@ function AiDesignForm({
         </div>
         <div className="flex flex-wrap items-center gap-3 md:col-span-2">
           <button type="submit" className={primaryButton} disabled={working || !brief.pages.length}>
-            {working ? "Designing…" : "Design my store"}
+            {working ? "Designing…" : `Design my store${costLabel}`}
           </button>
           <span role="status" aria-live="polite" className={`text-sm ${state.status === "error" ? "text-red-700" : "text-gray-500"}`}>
             {working ? "This usually takes under a minute." : state.status === "error" ? state.message : ""}
           </span>
         </div>
       </form>
+      {credits ? <AiCreditsPanel credits={credits} notice={notice} /> : notice ? <p className="mt-4 text-sm text-gray-600">{notice}</p> : null}
     </section>
+  );
+}
+
+function packPrice(amountMinor: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amountMinor / 100);
+  } catch {
+    return `${(amountMinor / 100).toFixed(2)} ${currency}`;
+  }
+}
+
+/** Credits left this month and in packs, and the packs to buy more (Stripe Checkout). */
+function AiCreditsPanel({ credits, notice }: { credits: AiCredits; notice: string }) {
+  const [buying, setBuying] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  async function buy(packId: string) {
+    setBuying(packId);
+    setError("");
+    try {
+      const { url } = await merchantApi.buyAiCredits(packId, window.location.href);
+      window.location.assign(url);
+    } catch (e) {
+      setError(apiErrorMessage(e, "Could not start checkout"));
+      setBuying(null);
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t pt-4 text-sm">
+      <p className="text-gray-700">
+        <span className="font-medium">{credits.total} AI credits left</span>
+        <span className="text-gray-500">
+          {" "}
+          ({credits.included} of {credits.allowance} monthly, reset on the 1st{credits.purchased ? ` · ${credits.purchased} bought` : ""})
+        </span>
+        {credits.firstSiteFree ? <span className="ml-2 rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-800">Your first design is free</span> : null}
+      </p>
+      {notice ? (
+        <p role="status" className="mt-1 text-gray-600">
+          {notice}
+        </p>
+      ) : null}
+      {credits.packs.length ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-gray-600">Buy credits:</span>
+          {credits.packs.map(pack => (
+            <button key={pack.id} type="button" className={button} disabled={buying !== null} onClick={() => void buy(pack.id)}>
+              {buying === pack.id ? "Opening checkout…" : `${pack.credits} for ${packPrice(pack.amountMinor, pack.currency)}`}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {error ? <p className="mt-2 text-red-700">{error}</p> : null}
+    </div>
   );
 }
 

@@ -6,8 +6,14 @@
  * and asks Claude for theme tokens + page JSON in a schema derived from the
  * builder's component registry. Returns the checked pages; the browser shows
  * a preview and saves them as drafts, so nothing goes live from here.
+ *
+ * Billing: each design costs AI credits (the backend's /storefront-ai routes).
+ * The route charges before calling the model and refunds if generation fails.
+ * Charge and refund need STOREFRONT_INTERNAL_KEY; without it, production refuses
+ * to generate and development generates for free.
  */
 
+import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest, NextResponse } from "next/server";
 import { API_BASE_URL } from "@/constants/api";
@@ -39,6 +45,26 @@ async function backend<T>(path: string, authorization: string): Promise<{ status
   return { status: res.status, data: ((await res.json()) as { data: T }).data };
 }
 
+const INTERNAL_KEY = process.env.STOREFRONT_INTERNAL_KEY || "";
+const BILLING = Boolean(INTERNAL_KEY);
+
+/** Charges or refunds the credits of one generation through the backend (server-to-server). */
+async function credits<T>(path: "charge" | "refund", authorization: string, body: object): Promise<{ status: number; data: T | null; error: string | null }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/storefront-ai/${path}`, {
+      method: "POST",
+      headers: { authorization, "content-type": "application/json", "x-storefront-internal-key": INTERNAL_KEY },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => null)) as { data?: T; error?: string } | null;
+    return { status: res.status, data: json?.data ?? null, error: json?.error ?? null };
+  } catch (error) {
+    console.error(`storefront AI credits ${path} failed`, error);
+    return { status: 502, data: null, error: null };
+  }
+}
+
 let client: Anthropic | null = null;
 
 /** One structured-output request, streamed so the large `max_tokens` doesn't hit HTTP timeouts. */
@@ -63,6 +89,10 @@ export async function POST(request: NextRequest) {
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+    return NextResponse.json({ error: "AI design is not configured on this server" }, { status: 503 });
+  }
+  if (!BILLING && process.env.NODE_ENV === "production") {
+    console.error("storefront AI: STOREFRONT_INTERNAL_KEY is not set, so AI credits can't be charged");
     return NextResponse.json({ error: "AI design is not configured on this server" }, { status: 503 });
   }
 
@@ -92,9 +122,20 @@ export async function POST(request: NextRequest) {
     productImages: (products.data?.products ?? []).map(p => p.image).filter((url): url is string => Boolean(url)).slice(0, 12),
   };
 
+  const generationId = randomUUID();
+  let charge: unknown = null;
+  if (BILLING) {
+    const charged = await credits("charge", authorization, { action: "site", generationId });
+    if (charged.status === 402 || charged.status === 403) return NextResponse.json({ error: charged.error || "Not enough AI credits", code: "AI_CREDITS" }, { status: charged.status });
+    if (charged.status !== 200) return NextResponse.json({ error: "Could not check your AI credits. Please try again." }, { status: 502 });
+    charge = charged.data;
+  }
+  let done = false;
+
   try {
     const { built, attempts } = await generateStore({ complete, brief, ctx });
-    return NextResponse.json({ data: { ...built, attempts } });
+    done = true;
+    return NextResponse.json({ data: { ...built, attempts }, credits: charge });
   } catch (error) {
     if (error instanceof GenerationError) return NextResponse.json({ error: error.message }, { status: 422 });
     if (error instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "The AI service is busy. Please try again in a minute." }, { status: 503 });
@@ -103,5 +144,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The AI service could not design your store right now." }, { status: 502 });
     }
     throw error;
+  } finally {
+    // A failed design costs nothing.
+    if (BILLING && !done) await credits("refund", authorization, { generationId, reason: "generation failed" });
   }
 }

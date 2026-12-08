@@ -474,3 +474,27 @@ export interface StoredTemplateInput {
   shared?: boolean;
   status?: "published" | "hidden";
 }
+
+/** AI design credits (GET /storefront-ai/credits). */
+export interface AiCreditPack {
+  id: string;
+  credits: number;
+  amountMinor: number;
+  currency: string;
+}
+
+export interface AiCredits {
+  /** Monthly credits from the plan; they reset on the 1st. */
+  allowance: number;
+  included: number;
+  /** Bought in packs; they don't expire. */
+  purchased: number;
+  total: number;
+  spentThisMonth: number;
+  monthlyCap: number;
+  /** The first whole-store design is free. */
+  firstSiteFree: boolean;
+  prices: { action: "site" | "page" | "section"; credits: number }[];
+  /** Empty when this server doesn't sell packs. */
+  packs: AiCreditPack[];
+}
