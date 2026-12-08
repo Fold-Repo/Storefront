@@ -1,13 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { loadLegacySites } from "@/builder/admin/LegacySitePanel";
+import type { LegacySite } from "@/builder/migrate/legacy";
 import { apiErrorMessage, merchantApi } from "@/builder/merchantApi";
 import type { StorefrontSummary } from "@/builder/types";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function BuilderHome() {
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const [legacySites, setLegacySites] = useState<LegacySite[]>([]);
+  const [moving, setMoving] = useState<string | null>(null);
   const [storefronts, setStorefronts] = useState<StorefrontSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [handle, setHandle] = useState("");
@@ -21,6 +27,27 @@ export default function BuilderHome() {
       .then(setStorefronts)
       .catch(e => setError(apiErrorMessage(e, "Could not load storefronts")));
   }, [isAuthenticated]);
+
+  // Sites from the old builder that have no v2 store yet.
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    loadLegacySites(user).then(setLegacySites, () => setLegacySites([]));
+  }, [isAuthenticated, user]);
+
+  /** Creates a v2 store on the old site's address, then opens Templates to bring the site over. */
+  async function moveLegacy(site: LegacySite) {
+    setMoving(site.subdomain);
+    setError(null);
+    try {
+      const created = await merchantApi.createStorefront({ handle: site.subdomain, name: site.companyName || undefined, currency });
+      router.push(`/builder/${created.id}/templates?legacy=${encodeURIComponent(site.subdomain)}`);
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not move this site"));
+      setMoving(null);
+    }
+  }
+
+  const unmoved = legacySites.filter(site => !storefronts?.some(s => s.handle === site.subdomain));
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -101,6 +128,34 @@ export default function BuilderHome() {
           ))
         )}
       </section>
+
+      {storefronts && unmoved.length ? (
+        <section className="mb-10 space-y-3" aria-labelledby="legacy-sites-heading">
+          <h2 id="legacy-sites-heading" className="font-semibold">
+            Sites from the old builder
+          </h2>
+          <p className="text-sm text-gray-600">
+            Move a site to the new builder to rebuild it with drag-and-drop sections. It keeps its address, and the old site stays live
+            until you publish the new home page. The new store uses the currency chosen below.
+          </p>
+          {unmoved.map(site => (
+            <div key={site.subdomain} className="flex items-center justify-between rounded-lg border border-dashed p-4">
+              <div>
+                <p className="font-semibold">{site.companyName || site.subdomain}</p>
+                <p className="text-xs text-gray-500">{site.subdomain}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => moveLegacy(site)}
+                disabled={moving !== null}
+                className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                {moving === site.subdomain ? "Moving…" : "Move to the new builder"}
+              </button>
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       <form onSubmit={create} className="space-y-4 rounded-lg border p-5">
         <h2 className="font-semibold">Create a storefront</h2>

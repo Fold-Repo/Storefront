@@ -15,6 +15,7 @@ import { toCatalogProduct } from "../templates/preview";
 import { button, fieldInput, primaryButton } from "./AdminShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { AI_PAGES, STYLES, type StoreBrief, type StyleId } from "../ai/generator";
+import { LegacySitePanel, type LegacyConversionResult } from "./LegacySitePanel";
 
 interface StoreData {
   categories: AdminCategory[];
@@ -22,7 +23,17 @@ interface StoreData {
   pages: BuilderPageRecord[];
 }
 
-const PAGE_LABELS: Record<string, string> = { "/": "Home", "/about": "About", "/faq": "Help & FAQ" };
+const PAGE_LABELS: Record<string, string> = {
+  "/": "Home",
+  "/about": "About",
+  "/faq": "Help & FAQ",
+  "/contact": "Contact",
+  "/reviews": "Reviews",
+  "/shipping": "Delivery",
+  "/returns": "Returns",
+  "/privacy": "Privacy",
+  "/terms": "Terms",
+};
 const pageLabel = (path: string) => PAGE_LABELS[path] ?? path;
 
 /** Store templates by niche: preview with the merchant's own products, map categories, apply as drafts. */
@@ -33,6 +44,8 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
   const [selected, setSelected] = useState<StoreTemplate | null>(null);
   const [aiDesign, setAiDesign] = useState<{ built: BuiltTemplate; key: number } | null>(null);
   const [regenerate, setRegenerate] = useState(0);
+  const [legacy, setLegacy] = useState<(LegacyConversionResult & { key: number }) | null>(null);
+  const [prefill, setPrefill] = useState<{ description: string; niche: NicheId; key: number } | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -71,9 +84,17 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
         </p>
       </div>
 
+      <LegacySitePanel
+        storefront={storefront}
+        context={context}
+        onConverted={result => setLegacy({ ...result, key: Date.now() })}
+        onRedesign={p => setPrefill({ ...p, key: Date.now() })}
+      />
+
       <AiDesignForm
         storefront={storefront}
         regenerate={regenerate}
+        prefill={prefill}
         onDesigned={built => setAiDesign({ built, key: Date.now() })}
       />
 
@@ -143,6 +164,22 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
           context={context}
           data={data}
           onClose={() => setAiDesign(null)}
+          onApplied={updated => {
+            if (updated) onStorefrontChange(updated);
+            merchantApi.listPages(storefront.id).then(list => setData(d => d && { ...d, pages: list }), () => undefined);
+          }}
+        />
+      ) : null}
+
+      {legacy ? (
+        <ApplyTemplateDialog
+          key={legacy.key}
+          template={legacy.template}
+          prebuilt={legacy.built}
+          storefront={storefront}
+          context={context}
+          data={data}
+          onClose={() => setLegacy(null)}
           onApplied={updated => {
             if (updated) onStorefrontChange(updated);
             merchantApi.listPages(storefront.id).then(list => setData(d => d && { ...d, pages: list }), () => undefined);
@@ -405,9 +442,12 @@ const AI_TEMPLATE_STUB: StoreTemplate = {
 function AiDesignForm({
   storefront,
   regenerate,
+  prefill,
   onDesigned,
 }: {
   storefront: StorefrontSummary;
+  /** "Redesign it with AI" on a legacy site: fills the form from the old site. */
+  prefill?: { description: string; niche: NicheId; key: number } | null;
   /** Bumped by "Try another design": re-sends the last brief. */
   regenerate: number;
   onDesigned: (built: BuiltTemplate) => void;
@@ -418,6 +458,14 @@ function AiDesignForm({
   const [color, setColor] = useState("#2563eb");
   const [state, setState] = useState<{ status: "idle" } | { status: "working" } | { status: "error"; message: string }>({ status: "idle" });
   const handled = useRef(regenerate);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setBrief(b => ({ ...b, description: prefill.description.slice(0, 1000), niche: prefill.niche }));
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    sectionRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [prefill]);
 
   async function generate() {
     setState({ status: "working" });
@@ -447,7 +495,7 @@ function AiDesignForm({
 
   const working = state.status === "working";
   return (
-    <section className="rounded-lg border bg-white p-5" aria-labelledby="ai-design-heading">
+    <section ref={sectionRef} className="rounded-lg border bg-white p-5" aria-labelledby="ai-design-heading">
       <h2 id="ai-design-heading" className="text-lg font-semibold">
         Design with AI
       </h2>
