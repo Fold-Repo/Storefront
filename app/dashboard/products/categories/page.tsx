@@ -1,24 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ecommerceApi } from "@/services/ecommerceApi";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui/form";
+import { ecommerceApi, UploadedImage } from "@/services/ecommerceApi";
+import { ImageUploader } from "@/components/dashboard/ImageUploader";
 import { useToast } from "@/hooks/useToast";
-import {
-    PlusIcon,
-    TrashIcon,
-    TagIcon,
-    MagnifyingGlassIcon,
-} from "@heroicons/react/24/outline";
+import { PlusIcon, XMarkIcon, TagIcon } from "@heroicons/react/24/outline";
+import { PageHeader, Card, CardHeader, CardBody, DButton, Field, inputClass, Table, THead, TBody, TR, TD, TableSkeleton, EmptyState, Badge } from "@/components/dashboard/ui";
+import { ProductsTabs, CatalogLayout } from "@/components/dashboard/ProductsTabs";
 
 export default function CategoriesPage() {
     const [categories, setCategories] = useState<any[]>([]);
@@ -26,6 +14,7 @@ export default function CategoriesPage() {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [saving, setSaving] = useState(false);
+    const [images, setImages] = useState<UploadedImage[]>([]);
     const { showError, showSuccess } = useToast();
 
     const fetchCategories = async () => {
@@ -61,12 +50,14 @@ export default function CategoriesPage() {
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!name) return;
+        if (!images.length) return showError("Add a category image");
         try {
             setSaving(true);
-            await ecommerceApi.createCategory({ name, description });
+            await ecommerceApi.createCategory({ category_name: name, description: description || name, image: images[0]?.url });
             showSuccess("Category created");
             setName("");
             setDescription("");
+            setImages([]);
             fetchCategories();
         } catch (error) {
             showError("Failed to create category");
@@ -76,100 +67,63 @@ export default function CategoriesPage() {
     };
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1">
-                <div className="bg-white p-8 rounded-3xl border border-neutral-200 shadow-sm sticky top-24">
-                    <div className="flex items-center gap-3 mb-6">
-                        <div className="p-2 bg-blue-50 rounded-xl">
-                            <PlusIcon className="w-5 h-5 text-blue-600" />
-                        </div>
-                        <h2 className="text-xl font-black text-neutral-900 tracking-tight">New Category</h2>
-                    </div>
-                    <form onSubmit={handleCreate} className="space-y-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Name</label>
-                            <Input
-                                name="categoryName"
-                                placeholder="e.g. Electronics"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                className="rounded-2xl border-neutral-200 py-3"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Description</label>
-                            <textarea
-                                placeholder="Optional description..."
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                className="w-full rounded-2xl border-neutral-200 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all min-h-[120px] bg-neutral-50/30 font-medium"
-                            />
-                        </div>
-                        <Button
-                            type="submit"
-                            loading={saving}
-                            className="w-full bg-blue-600 hover:bg-blue-700 text-white h-12 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-blue-100"
-                        >
-                            Create Category
-                        </Button>
-                    </form>
-                </div>
-            </div>
-
-            <div className="lg:col-span-2 space-y-6">
-                <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden">
-                    <Table>
-                        <TableHeader className="bg-neutral-50/50">
-                            <TableRow>
-                                <TableHead className="font-black uppercase tracking-widest text-[10px]">Name</TableHead>
-                                <TableHead className="font-black uppercase tracking-widest text-[10px]">Description</TableHead>
-                                <TableHead className="font-black uppercase tracking-widest text-[10px] text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {loading ? (
-                                Array.from({ length: 5 }).map((_, i) => (
-                                    <TableRow key={i}>
-                                        <TableCell><div className="h-4 bg-neutral-100 rounded animate-pulse w-32"></div></TableCell>
-                                        <TableCell><div className="h-4 bg-neutral-100 rounded animate-pulse w-48"></div></TableCell>
-                                        <TableCell><div className="h-8 bg-neutral-100 rounded animate-pulse ml-auto w-8"></div></TableCell>
-                                    </TableRow>
-                                ))
-                            ) : categories.length > 0 ? (
-                                categories.map((cat, index) => (
-                                    <TableRow key={cat.id || `cat-${index}`} className="hover:bg-neutral-50/50 transition-colors group">
-                                        <TableCell>
+        <div>
+            <PageHeader title="Products" description="Manage your catalog and how products are organised." />
+            <ProductsTabs />
+            <CatalogLayout
+                form={
+                    <Card>
+                        <CardHeader title="New category" description="Group products so shoppers can browse them." />
+                        <CardBody>
+                            <form onSubmit={handleCreate} className="space-y-4">
+                                <Field label="Name" required>
+                                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Electronics" className={inputClass} />
+                                </Field>
+                                <Field label="Description">
+                                    <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" rows={3} className={`${inputClass} h-auto py-2`} />
+                                </Field>
+                                <Field label="Image" required>
+                                    <ImageUploader value={images} onChange={setImages} folder="categories" max={1} onError={showError} />
+                                </Field>
+                                <DButton type="submit" loading={saving} icon={PlusIcon} className="w-full">
+                                    Create category
+                                </DButton>
+                            </form>
+                        </CardBody>
+                    </Card>
+                }
+            >
+                <Card className="overflow-hidden">
+                    <CardHeader title="Categories" description={loading ? undefined : `${categories.length} total`} />
+                    {loading ? (
+                        <TableSkeleton rows={5} cols={2} />
+                    ) : categories.length === 0 ? (
+                        <EmptyState icon={TagIcon} title="No categories yet" description="Create your first category with the form." />
+                    ) : (
+                        <Table>
+                            <THead columns={["Name", "Description"]} />
+                            <TBody>
+                                {categories.map((item: any, index: number) => (
+                                    <TR key={item.category_id ?? item.id ?? `row-${index}`}>
+                                        <TD>
                                             <div className="flex items-center gap-3">
-                                                <div className="p-2 bg-neutral-100 rounded-lg">
-                                                    <TagIcon className="w-4 h-4 text-neutral-400" />
-                                                </div>
-                                                <span className="font-black text-neutral-900">{cat.name}</span>
+                                                {item.image ? (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img src={item.image} alt="" className="h-8 w-8 rounded-md border border-zinc-200 object-cover" />
+                                                ) : (
+                                                    <div className="h-8 w-8 rounded-md bg-zinc-100" />
+                                                )}
+                                                <span className="font-medium text-zinc-900">{item.category_name ?? item.name}</span>
                                             </div>
-                                        </TableCell>
-                                        <TableCell className="text-neutral-500 text-[11px] font-medium max-w-xs truncate">
-                                            {cat.description || "No description"}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="light" size="sm" className="h-8 w-8 p-0 bg-neutral-100 text-red-400 hover:text-red-600 hover:bg-red-50 transition-all rounded-lg opacity-0 group-hover:opacity-100">
-                                                <TrashIcon className="w-4 h-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={3} className="h-64 text-center">
-                                        <div className="flex flex-col items-center justify-center gap-2">
-                                            <TagIcon className="w-10 h-10 text-neutral-200" />
-                                            <p className="text-sm font-black text-neutral-400 uppercase tracking-widest">No categories found</p>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
-            </div>
+                                        </TD>
+                                        <TD className="max-w-xs truncate text-zinc-500">{item.description || "—"}</TD>
+                                    </TR>
+                                ))}
+                            </TBody>
+                        </Table>
+                    )}
+                </Card>
+            </CatalogLayout>
         </div>
     );
 }

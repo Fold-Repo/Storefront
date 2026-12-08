@@ -204,9 +204,11 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
     try {
       setLoading(true);
       setError(null);
-      console.log("🔄 Loading site data from Firebase...", { userId: user.user_id || (user as any).uid, isRetry });
+      console.log("🔄 Loading site data from Firebase...", { userId: user.user_id || (user as any).uid, subdomain, isRetry });
 
-      const site = await loadGeneratedSiteFromFirebase(user);
+      const site = subdomain
+        ? await loadGeneratedSiteFromFirebase(user, 3, subdomain)
+        : await loadGeneratedSiteFromFirebase(user);
 
       if (!site) {
         // Check if it's likely a Firebase offline issue vs. no storefront
@@ -231,13 +233,21 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
       setError(null);
       setLoading(false);
 
-      // Set initial page if provided
-      if (initialPage && site.pages[initialPage]) {
+      // Set initial page if provided (Header/Footer or regular page)
+      const hasHeader = !!site.sharedHeader;
+      const hasFooter = !!site.sharedFooter;
+      const firstLayout = hasHeader ? 'Header' : hasFooter ? 'Footer' : null;
+      const firstRegular = site.pages && Object.keys(site.pages).length > 0 ? Object.keys(site.pages)[0] : null;
+      if (initialPage === 'Header' && hasHeader) {
+        setCurrentPage('Header');
+      } else if (initialPage === 'Footer' && hasFooter) {
+        setCurrentPage('Footer');
+      } else if (initialPage && site.pages?.[initialPage]) {
         setCurrentPage(initialPage);
-      } else if (site.pages && Object.keys(site.pages).length > 0) {
-        // Use first available page if initialPage not found
-        const firstPage = Object.keys(site.pages)[0];
-        setCurrentPage(firstPage);
+      } else if (firstLayout) {
+        setCurrentPage(firstLayout);
+      } else if (firstRegular) {
+        setCurrentPage(firstRegular);
       }
     } catch (error: any) {
       console.error("❌ Error loading site:", error);
@@ -273,10 +283,13 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
   };
 
   useEffect(() => {
+    if (!user || !isAuthenticated) return;
+    setSiteData(null);
+    setCurrentPage(initialPage || 'homepage');
     loadSiteData();
     loadPageSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isAuthenticated]);
+  }, [user, isAuthenticated, subdomain]);
 
   // Initialize GrapesJS editor
   useEffect(() => {
@@ -410,11 +423,15 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
           const companyName = siteData?.companyName || "Your Store";
           initGrapesJSWithLocking(editorInstance, companyName);
 
-          // Load initial page content with dummy data injection for preview
-          if (siteData.pages[currentPage]) {
-            const page = siteData.pages[currentPage];
-            
-            // Inject dummy data for preview in editor
+          // Load initial page content (Header, Footer, or regular page) with dummy data injection for preview
+          const content = currentPage === 'Header' && siteData.sharedHeader
+            ? { html: siteData.sharedHeader.html, css: '' }
+            : currentPage === 'Footer' && siteData.sharedFooter
+              ? { html: siteData.sharedFooter.html, css: '' }
+              : siteData.pages?.[currentPage]
+                ? { html: siteData.pages[currentPage].html, css: siteData.pages[currentPage].css || '' }
+                : null;
+          if (content) {
             const config = {
               companyName: siteData.companyName || "Your Store",
               subdomain: subdomain || "",
@@ -424,16 +441,14 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
                 designFeel: "modern",
               },
             };
-            
             const htmlWithDummyData = injectDynamicData(
-              page.html,
-              {}, // Empty data - will use dummy data in preview mode
+              content.html,
+              {},
               config,
-              { previewMode: true } // Enable preview mode
+              { previewMode: true }
             );
-            
             editorInstance.setComponents(htmlWithDummyData);
-            editorInstance.setStyle(page.css);
+            editorInstance.setStyle(content.css);
           }
 
           // Listen for editor updates to auto-save
@@ -528,15 +543,27 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
     };
   }, [siteData, loading, showError]);
 
-  // Handle page change
+  // Handle page change (Header, Footer, or regular page)
   const handlePageChange = (pageName: string) => {
-    if (!editor || !siteData || !siteData.pages[pageName]) return;
+    const isHeader = pageName === 'Header';
+    const isFooter = pageName === 'Footer';
+    const isRegular = !!siteData?.pages?.[pageName];
+    if (!editor || !siteData || (!isHeader && !isFooter && !isRegular)) return;
 
-    // Save current page before switching
-    if (siteData.pages[currentPage]) {
-      const html = editor.getHtml();
-      const css = editor.getCss();
-
+    // Save current page before switching (to sharedHeader, sharedFooter, or pages)
+    const html = editor.getHtml();
+    const css = editor.getCss();
+    if (currentPage === 'Header' && siteData.sharedHeader) {
+      setSiteData({
+        ...siteData,
+        sharedHeader: { html },
+      });
+    } else if (currentPage === 'Footer' && siteData.sharedFooter) {
+      setSiteData({
+        ...siteData,
+        sharedFooter: { html },
+      });
+    } else if (siteData.pages?.[currentPage]) {
       setSiteData({
         ...siteData,
         pages: {
@@ -550,66 +577,54 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
       });
     }
 
-    // Load new page with dummy data injection for preview
-    const newPage = siteData.pages[pageName];
-    
-    // Inject dummy data for preview in editor
+    // Load new page content
+    const content = getContentForPage(pageName);
     const config = {
       companyName: siteData.companyName || "Your Store",
       subdomain: subdomain || "",
-      theme: {
-        primaryColor: "#3B82F6",
-        fontFamily: "Inter",
-        designFeel: "modern",
-      },
+      theme: { primaryColor: "#3B82F6", fontFamily: "Inter", designFeel: "modern" },
     };
-    
-    const htmlWithDummyData = injectDynamicData(
-      newPage.html,
-      {}, // Empty data - will use dummy data in preview mode
-      config,
-      { previewMode: true } // Enable preview mode
-    );
-    
+    const htmlWithDummyData = injectDynamicData(content.html, {}, config, { previewMode: true });
     editor.setComponents(htmlWithDummyData);
-    editor.setStyle(newPage.css);
+    editor.setStyle(content.css);
     setCurrentPage(pageName);
 
-    // Refresh block manager state if needed
     setTimeout(() => {
       editor.BlockManager.render();
     }, 100);
   };
 
-  // Save page to Firebase
+  // Save page to Firebase (Header, Footer, or regular page)
   const handleSave = async () => {
     if (!editor || !siteData || !user) return;
 
     try {
       setSaving(true);
-
-      // Get current HTML and CSS
       const html = editor.getHtml();
       const css = editor.getCss();
 
-      // Update site data
-      const updatedSite: GeneratedSite = {
-        ...siteData,
-        pages: {
-          ...siteData.pages,
-          [currentPage]: {
-            ...siteData.pages[currentPage],
-            html,
-            css,
+      let updatedSite: GeneratedSite;
+      if (currentPage === 'Header' && siteData.sharedHeader) {
+        updatedSite = { ...siteData, sharedHeader: { html } };
+      } else if (currentPage === 'Footer' && siteData.sharedFooter) {
+        updatedSite = { ...siteData, sharedFooter: { html } };
+      } else {
+        updatedSite = {
+          ...siteData,
+          pages: {
+            ...siteData.pages,
+            [currentPage]: {
+              ...siteData.pages[currentPage],
+              html,
+              css,
+            },
           },
-        },
-      };
+        };
+      }
 
-      // Save to Firebase
       await saveGeneratedSiteToFirebase(updatedSite, user);
-
       setSiteData(updatedSite);
-      showSuccess("Page saved successfully!");
+      showSuccess(currentPage === 'Header' || currentPage === 'Footer' ? `${currentPage} saved. Changes apply to all pages.` : "Page saved successfully!");
     } catch (error) {
       console.error("Error saving page:", error);
       showError("Failed to save page");
@@ -700,7 +715,20 @@ export const PageEditor: React.FC<PageEditorProps> = ({ subdomain, initialPage =
     );
   }
 
-  const pages = Object.keys(siteData.pages || {});
+  // Page list: Header and Footer first (when shared layout exists), then regular pages
+  const layoutPages: string[] = [];
+  if (siteData.sharedHeader) layoutPages.push('Header');
+  if (siteData.sharedFooter) layoutPages.push('Footer');
+  const pages = [...layoutPages, ...Object.keys(siteData.pages || {})];
+
+  const getContentForPage = (pageName: string): { html: string; css: string } => {
+    if (pageName === 'Header' && siteData.sharedHeader)
+      return { html: siteData.sharedHeader.html, css: '' };
+    if (pageName === 'Footer' && siteData.sharedFooter)
+      return { html: siteData.sharedFooter.html, css: '' };
+    const p = siteData.pages?.[pageName];
+    return p ? { html: p.html, css: p.css || '' } : { html: '', css: '' };
+  };
 
   return (
     <div className="h-screen flex flex-col bg-gray-100">

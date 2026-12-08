@@ -54,6 +54,10 @@ export interface GeneratedSite {
   theme: WizardThemeSettings;
   layout: 'single-page' | 'multi-page';
   pages: Record<string, GeneratedPage>;
+  /** Shared header HTML; when set, all pages use this header (edit once, reflect everywhere). */
+  sharedHeader?: { html: string };
+  /** Shared footer HTML; when set, all pages use this footer (edit once, reflect everywhere). */
+  sharedFooter?: { html: string };
   customDomain?: string;
   domainVerification?: {
     status: 'pending' | 'verified' | 'failed';
@@ -306,16 +310,55 @@ export const saveGeneratedSiteToFirebase = async (
 };
 
 /**
- * Load generated site from Firebase
+ * Load a generated site from Firebase by subdomain (for editor URL /editor?subdomain=xxx).
+ * Returns the site only if it belongs to the given user.
+ */
+export const loadGeneratedSiteFromFirebaseBySubdomain = async (
+  user: User | { email: string; uid: string } | { user_id: number; email: string } | any,
+  subdomain: string
+): Promise<GeneratedSite | null> => {
+  const userId = extractUserId(user);
+  if (!userId || !subdomain) return null;
+
+  try {
+    // user_storefronts doc id is the subdomain
+    const siteRef = doc(db, "user_storefronts", subdomain);
+    const siteDoc = await getDoc(siteRef);
+    if (siteDoc.exists()) {
+      const data = siteDoc.data() as GeneratedSite;
+      if (data.userId === userId) {
+        console.log("✅ Loaded site by subdomain:", subdomain);
+        return data;
+      }
+    }
+
+    // Legacy: find by querying all user sites and matching subdomain
+    const sites = await loadAllUserSites(user);
+    const match = sites.find((s) => s.subdomain === subdomain) ?? null;
+    if (match) console.log("✅ Loaded site by subdomain (from list):", subdomain);
+    return match;
+  } catch (error: any) {
+    console.error("Firebase Service: Error loading site by subdomain:", error);
+    return null;
+  }
+};
+
+/**
+ * Load generated site from Firebase (latest site for user, or by subdomain if provided)
  */
 export const loadGeneratedSiteFromFirebase = async (
   user: User | { email: string; uid: string } | { user_id: number; email: string } | any,
-  retries: number = 3
+  retries: number = 3,
+  subdomain?: string
 ): Promise<GeneratedSite | null> => {
   const userId = extractUserId(user);
   if (!userId) {
     console.error("User ID is missing from user object", { user });
     return null;
+  }
+
+  if (subdomain) {
+    return loadGeneratedSiteFromFirebaseBySubdomain(user, subdomain);
   }
 
   try {

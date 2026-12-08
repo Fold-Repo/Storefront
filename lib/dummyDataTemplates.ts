@@ -76,7 +76,22 @@ export function getDummyMenuHTML(companyName: string = "Your Store"): string {
 }
 
 /**
- * Generate dummy footer HTML
+ * Generate dummy footer LINKS only (for {{footerLinks}} placeholder inside a footer).
+ * Use this when injecting into shared footer so we don't nest a full footer.
+ */
+export function getDummyFooterLinksHTML(): string {
+  return `
+    <ul class="space-y-2">
+      <li><a href="/" class="text-gray-400 hover:text-white transition-colors text-sm">Home</a></li>
+      <li><a href="/products" class="text-gray-400 hover:text-white transition-colors text-sm">Products</a></li>
+      <li><a href="/about" class="text-gray-400 hover:text-white transition-colors text-sm">About Us</a></li>
+      <li><a href="/contact" class="text-gray-400 hover:text-white transition-colors text-sm">Contact</a></li>
+    </ul>
+  `;
+}
+
+/**
+ * Generate dummy footer HTML (full footer block - for pages that have no footer structure)
  */
 export function getDummyFooterHTML(companyName: string = "Your Store"): string {
   return `
@@ -104,12 +119,7 @@ export function getDummyFooterHTML(companyName: string = "Your Store"): string {
           <!-- Quick Links -->
           <div>
             <h4 class="font-semibold mb-4">Quick Links</h4>
-            <ul class="space-y-2">
-              <li><a href="/" class="text-gray-400 hover:text-white transition-colors text-sm">Home</a></li>
-              <li><a href="/products" class="text-gray-400 hover:text-white transition-colors text-sm">Products</a></li>
-              <li><a href="/about" class="text-gray-400 hover:text-white transition-colors text-sm">About Us</a></li>
-              <li><a href="/contact" class="text-gray-400 hover:text-white transition-colors text-sm">Contact</a></li>
-            </ul>
+            ${getDummyFooterLinksHTML()}
           </div>
           
           <!-- Customer Service -->

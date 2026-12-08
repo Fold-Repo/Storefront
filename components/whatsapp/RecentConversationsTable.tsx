@@ -20,7 +20,7 @@ interface RecentConversationsTableProps {
 }
 
 const stepColors: Record<SessionStep, string> = {
-  WELCOME: "bg-gray-100 text-gray-800",
+  WELCOME: "bg-zinc-100 text-zinc-800",
   SELECT_STORE: "bg-blue-100 text-blue-800",
   SELECT_CATEGORY: "bg-blue-100 text-blue-800",
   SELECT_PRODUCT: "bg-blue-100 text-blue-800",
@@ -30,7 +30,7 @@ const stepColors: Record<SessionStep, string> = {
   COLLECT_ADDRESS: "bg-yellow-100 text-yellow-800",
   PAYMENT_LINK_SENT: "bg-orange-100 text-orange-800",
   CONFIRMED: "bg-green-100 text-green-800",
-  CLOSED: "bg-gray-100 text-gray-800",
+  CLOSED: "bg-zinc-100 text-zinc-800",
 };
 
 const paymentStatusColors: Record<PaymentStatus, string> = {
@@ -44,8 +44,8 @@ export const RecentConversationsTable: React.FC<RecentConversationsTableProps> =
 
   if (conversations.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-500">
-        <ChatBubbleLeftRightIcon className="w-12 h-12 mx-auto mb-2 text-gray-400" />
+      <div className="text-center py-12 text-zinc-500">
+        <ChatBubbleLeftRightIcon className="w-12 h-12 mx-auto mb-2 text-zinc-400" />
         <p>No conversations yet</p>
         <p className="text-sm mt-1">Start connecting with customers via WhatsApp</p>
       </div>
@@ -72,27 +72,27 @@ export const RecentConversationsTable: React.FC<RecentConversationsTableProps> =
       {conversations.map((conversation) => (
         <div
           key={conversation.session_id}
-          className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
+          className="flex items-center justify-between p-4 border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
           onClick={() => router.push(`/dashboard/whatsapp/conversations?session=${conversation.session_id}`)}
         >
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-2">
-              <p className="font-semibold text-gray-900">{conversation.from_phone}</p>
+              <p className="font-semibold text-zinc-900">{conversation.from_phone}</p>
               <span className={`px-2 py-1 text-xs font-semibold rounded-full ${stepColors[conversation.step]}`}>
                 {conversation.step.replace(/_/g, " ")}
               </span>
             </div>
-            <div className="flex items-center gap-4 text-sm text-gray-500">
+            <div className="flex items-center gap-4 text-sm text-zinc-500">
               <span>{conversation.store_name || "No store"}</span>
               {conversation.cart_total > 0 && (
-                <span className="font-semibold text-gray-700">
+                <span className="font-semibold text-zinc-700">
                   £{conversation.cart_total.toFixed(2)}
                 </span>
               )}
             </div>
           </div>
           <div className="text-right">
-            <p className="text-sm text-gray-500 mb-2">{formatDate(conversation.updated_at)}</p>
+            <p className="text-sm text-zinc-500 mb-2">{formatDate(conversation.updated_at)}</p>
             <span className={`inline-block px-2 py-1 text-xs font-semibold rounded-full ${paymentStatusColors[conversation.payment_status]}`}>
               {conversation.payment_status.replace(/_/g, " ")}
             </span>

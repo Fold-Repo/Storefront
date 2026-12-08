@@ -5,6 +5,29 @@ export interface PaginationParams {
     page?: number;
     limit?: number;
     search?: string;
+    [key: string]: string | number | undefined;
+}
+
+/** GET /dashboard/summary-cards: this month's money figures vs last month. */
+export interface DashboardSummary {
+    totalSales: { value: number; last_month: number; percentage_change: number };
+    totalPurchases: { value: number; last_month: number; percentage_change: number };
+    salesReturn: { value: number; last_month: number; percentage_change: number };
+    todaySales: { value: number; last_month: number; percentage_change: number };
+}
+
+interface SaleCount {
+    count: number;
+    currentMonth: number;
+    lastMonth: number;
+    percentageChange: number;
+}
+/** GET /sales/summary/cards: order counts by status. */
+export interface SalesSummary {
+    totalSales: SaleCount;
+    completed: SaleCount;
+    pending: SaleCount;
+    cancelled: SaleCount;
 }
 
 export interface ProductPayload {
@@ -31,7 +54,46 @@ export interface ProductPayload {
     variations?: any[];
 }
 
+export interface UploadedImage {
+    url: string;
+    public_id: string;
+}
+
+export interface NotificationSettings {
+    order_confirmation: boolean;
+    shipping_updates: boolean;
+    low_stock_alerts: boolean;
+    marketing_emails: boolean;
+}
+
 export const ecommerceApi = {
+    // Images (Cloudinary via the backend). Returns [{ url, public_id }].
+    uploadImages: async (files: File[], folder: "products" | "categories" | "users" = "products"): Promise<UploadedImage[]> => {
+        const form = new FormData();
+        files.forEach((f) => form.append("images", f));
+        form.append("folder", folder);
+        const response = await apiClient.post("/uploads/mulitple", form, {
+            headers: { "Content-Type": "multipart/form-data" },
+        });
+        return response.data?.data || [];
+    },
+
+    // Merchant notification preferences
+    getNotificationSettings: async (): Promise<NotificationSettings> => {
+        const response = await apiClient.get("/notification-settings");
+        return response.data?.data;
+    },
+    updateNotificationSettings: async (patch: Partial<NotificationSettings>): Promise<NotificationSettings> => {
+        const response = await apiClient.patch("/notification-settings", patch);
+        return response.data?.data;
+    },
+
+    /** Sets the currency the merchant's business trades in (owners only). */
+    updateBusinessCurrency: async (currency: string) => {
+        const response = await apiClient.put("/users/profile", { currency });
+        return response.data?.data;
+    },
+
     // Products
     getProducts: async (params?: PaginationParams) => {
         const response = await apiClient.get(ENDPOINT.PRODUCTS, { params });
@@ -129,6 +191,14 @@ export const ecommerceApi = {
     getSaleById: async (id: string | number) => {
         const response = await apiClient.get(`${ENDPOINT.SALES}/${id}`);
         return response.data;
+    },
+    getSalesSummary: async (): Promise<SalesSummary> => {
+        const response = await apiClient.get(`${ENDPOINT.SALES}/summary/cards`);
+        return response.data?.data;
+    },
+    getDashboardSummary: async (): Promise<DashboardSummary> => {
+        const response = await apiClient.get("/dashboard/summary-cards");
+        return response.data?.data;
     },
     updateSaleStatus: async (id: string | number, status: string) => {
         const response = await apiClient.patch(`${ENDPOINT.SALES}/${id}/status`, { status });

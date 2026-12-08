@@ -5,6 +5,8 @@ import { ENDPOINT, API_BASE_URL } from "@/constants";
 export interface SignupPayload {
   businessname: string;
   businesstype: string;
+  /** ISO code of the currency the business trades in (see lib/currency.ts). */
+  currency: string;
   tin: string;
   website: string;
   business_registration_number: string;

@@ -19,6 +19,7 @@ import { auth } from "@/lib/firebaseConfig";
 import Link from "next/link";
 import Image from "next/image";
 import { NAV_CONSTANT } from "@/constants";
+import { BUSINESS_CURRENCIES } from "@/lib/currency";
 import { useAuth } from "@/contexts/AuthContext";
 
 const STEPS = [
@@ -71,6 +72,7 @@ export const SignupPage = () => {
       return {
         businessname: "",
         businesstype: "",
+        currency: "",
         tin: "",
         website: "",
         business_registration_number: "",
@@ -119,6 +121,7 @@ export const SignupPage = () => {
     return {
       businessname: "",
       businesstype: "",
+      currency: "",
       tin: "",
       website: "",
       business_registration_number: "",
@@ -150,6 +153,7 @@ export const SignupPage = () => {
     return {
       businessname: "",
       businesstype: "",
+      currency: "",
       tin: "",
       website: "",
       business_registration_number: "",
@@ -400,6 +404,7 @@ export const SignupPage = () => {
       case 3:
         if (!formData.businessname) newErrors.businessname = "Business name is required";
         if (!formData.businesstype) newErrors.businesstype = "Business type is required";
+        if (!formData.currency) newErrors.currency = "Choose the currency your business trades in";
         if (!formData.tin) newErrors.tin = "TIN is required";
         if (!formData.website) {
           newErrors.website = "Website is required";
@@ -496,6 +501,7 @@ export const SignupPage = () => {
 
     if (!formData.businessname) newErrors.businessname = "Business name is required";
     if (!formData.businesstype) newErrors.businesstype = "Business type is required";
+    if (!formData.currency) newErrors.currency = "Choose the currency your business trades in";
     if (!formData.tin) newErrors.tin = "TIN is required";
     if (!formData.website) {
       newErrors.website = "Website is required";
@@ -540,7 +546,7 @@ export const SignupPage = () => {
       // Navigate to the step that contains the first error
       if (firstErrorField === "firstname" || firstErrorField === "lastname" || firstErrorField === "email" || firstErrorField === "phone" || firstErrorField === "position" || firstErrorField === "password") {
         setCurrentStep(2);
-      } else if (firstErrorField === "businessname" || firstErrorField === "businesstype" || firstErrorField === "tin" || firstErrorField === "website" || firstErrorField === "business_registration_number") {
+      } else if (firstErrorField === "businessname" || firstErrorField === "businesstype" || firstErrorField === "currency" || firstErrorField === "tin" || firstErrorField === "website" || firstErrorField === "business_registration_number") {
         setCurrentStep(3);
       } else if (firstErrorField === "product_service" || firstErrorField === "product_description") {
         setCurrentStep(4);
@@ -651,6 +657,7 @@ export const SignupPage = () => {
       const payload: SignupPayload = {
         businessname: formData.businessname!,
         businesstype: formData.businesstype!,
+        currency: formData.currency!,
         tin: formData.tin!,
         website: formData.website!,
         business_registration_number: formData.business_registration_number!,
@@ -715,6 +722,7 @@ export const SignupPage = () => {
             const fieldMapping: Record<string, string> = {
               businessname: "businessname",
               businesstype: "businesstype",
+              currency: "currency",
               tin: "tin",
               business_registration_number: "business_registration_number",
               firstname: "firstname",
@@ -745,7 +753,7 @@ export const SignupPage = () => {
             const firstErrorField = Object.keys(mappedErrors)[0];
             if (firstErrorField === "firstname" || firstErrorField === "lastname" || firstErrorField === "email" || firstErrorField === "phone" || firstErrorField === "position" || firstErrorField === "password") {
               setCurrentStep(2);
-            } else if (firstErrorField === "businessname" || firstErrorField === "businesstype" || firstErrorField === "tin" || firstErrorField === "website" || firstErrorField === "business_registration_number") {
+            } else if (firstErrorField === "businessname" || firstErrorField === "businesstype" || firstErrorField === "currency" || firstErrorField === "tin" || firstErrorField === "website" || firstErrorField === "business_registration_number") {
               setCurrentStep(3);
             } else if (firstErrorField === "product_service" || firstErrorField === "product_description") {
               setCurrentStep(4);
@@ -976,6 +984,21 @@ export const SignupPage = () => {
                 </option>
               ))}
             </Select>
+            <Select
+              label="Currency"
+              name="currency"
+              value={formData.currency}
+              onChange={handleChange}
+              error={errors.currency}
+              className="w-full"
+            >
+              <option value="">Select the currency you trade in</option>
+              {BUSINESS_CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label} ({c.code} {c.symbol})
+                </option>
+              ))}
+            </Select>
             <Input
               label="TIN (Tax Identification Number)"
               name="tin"
@@ -1189,6 +1212,7 @@ export const SignupPage = () => {
                 <h4 className="font-semibold text-neutral-800 mb-2">Business Information</h4>
                 <p className="text-sm text-neutral-600">{formData.businessname}</p>
                 <p className="text-sm text-neutral-600">Type: {formData.businesstype}</p>
+                <p className="text-sm text-neutral-600">Currency: {formData.currency}</p>
                 <p className="text-sm text-neutral-600">TIN: {formData.tin}</p>
                 <p className="text-sm text-neutral-600">Website: {formData.website}</p>
               </div>

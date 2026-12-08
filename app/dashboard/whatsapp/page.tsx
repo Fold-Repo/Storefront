@@ -2,135 +2,229 @@
 
 import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { useWhatsAppOverview } from "@/hooks/useWhatsApp";
-import { Button } from "@/components/ui";
+import { useWhatsAppOverview, useCampaigns } from "@/hooks/useWhatsApp";
+import type { MarketingCampaign, SessionStep } from "@/types/whatsapp";
 import {
-  ChatBubbleLeftRightIcon,
-  PlusIcon,
-  Cog6ToothIcon,
-  MegaphoneIcon,
-  ListBulletIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  CurrencyDollarIcon,
-  ShoppingBagIcon,
-} from "@heroicons/react/24/outline";
-import { ConnectionStatusCard } from "@/components/whatsapp/ConnectionStatusCard";
-import { StatsCards } from "@/components/whatsapp/StatsCards";
-import { RecentConversationsTable } from "@/components/whatsapp/RecentConversationsTable";
+    Badge,
+    Card,
+    CardHeader,
+    DLinkButton,
+    EmptyState,
+    StatCard,
+    Table,
+    TableSkeleton,
+    TBody,
+    TD,
+    THead,
+    TR,
+    btnClass,
+    useFormatMoney,
+    formatDate,
+    humanize,
+    statusTone,
+    timeAgo,
+} from "@/components/dashboard/ui";
+import { ChatBubbleLeftRightIcon, MegaphoneIcon, PlusIcon } from "@heroicons/react/24/outline";
+
+/** Where a shopper is in the WhatsApp ordering flow, in plain words. */
+const STEP_LABEL: Record<SessionStep, string> = {
+    WELCOME: "Just said hello",
+    SELECT_STORE: "Choosing a store",
+    SELECT_CATEGORY: "Browsing categories",
+    SELECT_PRODUCT: "Browsing products",
+    SELECT_QTY: "Choosing quantity",
+    REVIEW_CART: "Reviewing cart",
+    SELECT_FULFILLMENT: "Choosing delivery or pickup",
+    COLLECT_ADDRESS: "Sharing delivery address",
+    PAYMENT_LINK_SENT: "Payment link sent",
+    CONFIRMED: "Order confirmed",
+    CLOSED: "Chat closed",
+};
+
+const PAYMENT_LABEL: Record<string, string> = { unpaid: "Unpaid", awaiting_payment: "Awaiting payment", paid: "Paid" };
+
+const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
 
 export default function WhatsAppOverviewPage() {
-  const router = useRouter();
-  const { user } = useAuth();
-  const businessId = user?.business_id;
+    const formatMoney = useFormatMoney();
+    const { user } = useAuth();
+    const businessId = user?.business_id || 0;
+    const { data: overview, isLoading, error } = useWhatsAppOverview(businessId);
+    const { data: campaignsData, isLoading: campaignsLoading } = useCampaigns(businessId, { page: 1, limit: 5 });
 
-  const { data: overview, isLoading, error } = useWhatsAppOverview(businessId || 0);
+    if (!businessId) {
+        return (
+            <Card>
+                <EmptyState icon={ChatBubbleLeftRightIcon} title="Set up your business first" description="WhatsApp commerce needs a business on your account." />
+            </Card>
+        );
+    }
 
-  if (!businessId) {
+    if (error) {
+        return (
+            <div className="rounded-xl border border-red-200 bg-[#FEE2E2] p-4 text-sm text-[#991B1B]">
+                Failed to load your WhatsApp overview. Please refresh to try again.
+            </div>
+        );
+    }
+
+    const stats = overview?.stats || { active_sessions: 0, sessions_today: 0, sales_today: 0, revenue_today: 0 };
+    const connected = !!overview?.is_connected;
+    const chats = overview?.recent_conversations || [];
+    const openChats = chats.filter((c) => c.step !== "CLOSED" && c.payment_status !== "paid");
+    const campaigns: MarketingCampaign[] = (campaignsData as any)?.campaigns || (campaignsData as any)?.items || [];
+
     return (
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-center">
-          <p className="text-yellow-800">Please set up your business first to use WhatsApp Commerce.</p>
+        <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <StatCard
+                    label="WhatsApp Business"
+                    loading={isLoading}
+                    badge={
+                        isLoading ? undefined : connected ? (
+                            <Badge tone="green" dot>
+                                Connected
+                            </Badge>
+                        ) : (
+                            <Badge tone="neutral">Not connected</Badge>
+                        )
+                    }
+                    value={
+                        connected ? (
+                            <span className="text-xl">{overview?.connected_number?.display_phone || "Connected"}</span>
+                        ) : (
+                            <Link href="/dashboard/whatsapp/connect" className={btnClass("primary", "mt-1 text-sm tracking-normal")}>
+                                <PlusIcon className="h-4 w-4" />
+                                Connect a number
+                            </Link>
+                        )
+                    }
+                    hint={connected ? `${stats.active_sessions.toLocaleString()} active chats right now` : "Link your WhatsApp Business account to sell in chat"}
+                />
+                <StatCard
+                    label="Chat revenue today"
+                    value={formatMoney(stats.revenue_today)}
+                    hint={<span className="text-[#15803D]">{stats.sales_today.toLocaleString()} paid checkouts today</span>}
+                    loading={isLoading}
+                />
+                <StatCard
+                    label="Chats today"
+                    value={stats.sessions_today.toLocaleString()}
+                    hint={`${openChats.length} open in the latest chats`}
+                    loading={isLoading}
+                />
+            </div>
+
+            <Card className="overflow-hidden">
+                <CardHeader
+                    title="Active chat orders"
+                    description="Shoppers ordering in WhatsApp right now"
+                    actions={<span className="text-xs font-medium text-zinc-500">{openChats.length} open</span>}
+                    divider={false}
+                />
+                {isLoading ? (
+                    <TableSkeleton rows={3} cols={3} />
+                ) : chats.length === 0 ? (
+                    <EmptyState
+                        icon={ChatBubbleLeftRightIcon}
+                        title="No chats yet"
+                        description={connected ? "When shoppers message your number, their carts show up here." : "Connect a number to start taking orders in chat."}
+                    />
+                ) : (
+                    <ul className="divide-y divide-zinc-100 px-5 pb-2">
+                        {chats.map((c) => (
+                            <li key={c.session_id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
+                                    <p className="flex items-baseline gap-2">
+                                        <span className="font-mono text-sm font-medium text-zinc-900">{c.from_phone}</span>
+                                        <span className="text-xs text-zinc-500">{timeAgo(c.updated_at)}</span>
+                                    </p>
+                                    <p className="mt-0.5 text-[13px] text-zinc-600">
+                                        {STEP_LABEL[c.step] || humanize(c.step)}
+                                        {c.cart_total > 0 && <> · Cart {formatMoney(c.cart_total)}</>}
+                                        {c.store_name && <> · {c.store_name}</>}
+                                    </p>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-2">
+                                    <Badge tone={statusTone(c.payment_status)} dot>
+                                        {PAYMENT_LABEL[c.payment_status] || humanize(c.payment_status)}
+                                    </Badge>
+                                    <Link
+                                        href={`/dashboard/whatsapp/conversations?session=${c.session_id}`}
+                                        className={btnClass(c.payment_status === "awaiting_payment" ? "primary" : "secondary", "px-3 py-1.5 text-xs")}
+                                    >
+                                        {c.payment_status === "awaiting_payment" ? "Follow up" : "Open chat"}
+                                    </Link>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Card>
+
+            <Card className="overflow-hidden">
+                <CardHeader
+                    title="Recent campaigns"
+                    description="Broadcasts to opted-in subscribers"
+                    actions={
+                        <Link href="/dashboard/whatsapp/campaigns" className="text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8]">
+                            View all
+                        </Link>
+                    }
+                />
+                {campaignsLoading ? (
+                    <TableSkeleton rows={3} cols={4} />
+                ) : campaigns.length === 0 ? (
+                    <EmptyState
+                        icon={MegaphoneIcon}
+                        title="No campaigns yet"
+                        description="Send a template message to everyone who opted in."
+                        action={
+                            <DLinkButton href="/dashboard/whatsapp/campaigns" icon={PlusIcon}>
+                                New campaign
+                            </DLinkButton>
+                        }
+                    />
+                ) : (
+                    <Table>
+                        <THead
+                            columns={[
+                                "Campaign",
+                                "Status",
+                                { label: "Delivered", align: "right" },
+                                { label: "Read rate", align: "right" },
+                            ]}
+                        />
+                        <TBody>
+                            {campaigns.map((c) => (
+                                <TR key={c.id}>
+                                    <TD>
+                                        <p className="font-medium text-zinc-900">{c.name}</p>
+                                        <p className="text-xs text-zinc-500">
+                                            {(c.target_count || 0).toLocaleString()} recipients ·{" "}
+                                            {c.completed_at
+                                                ? `Sent ${formatDate(c.completed_at)}`
+                                                : c.scheduled_at
+                                                  ? `Scheduled ${formatDate(c.scheduled_at, true)}`
+                                                  : `Created ${formatDate(c.created_at)}`}
+                                        </p>
+                                    </TD>
+                                    <TD>
+                                        <Badge tone={statusTone(c.status)}>{humanize(c.status)}</Badge>
+                                    </TD>
+                                    <TD align="right" className="tabular-nums">
+                                        {(c.delivered_count || 0).toLocaleString()}
+                                    </TD>
+                                    <TD align="right" className="tabular-nums font-medium text-zinc-900">
+                                        {pct(c.read_count || 0, c.delivered_count || c.sent_count || 0)}
+                                    </TD>
+                                </TR>
+                            ))}
+                        </TBody>
+                    </Table>
+                )}
+            </Card>
         </div>
-      </div>
     );
-  }
-
-  if (isLoading) {
-    return (
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="animate-pulse space-y-6">
-          <div className="h-8 bg-gray-200 rounded w-1/3"></div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-32 bg-gray-200 rounded-xl"></div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
-          <p className="text-red-800">Failed to load WhatsApp overview. Please try again.</p>
-        </div>
-      </div>
-    );
-  }
-
-  const stats = overview?.stats || {
-    active_sessions: 0,
-    sessions_today: 0,
-    sales_today: 0,
-    revenue_today: 0,
-  };
-
-  return (
-    <div className="w-full max-w-7xl mx-auto pb-8 sm:pb-12 lg:pb-20 p-4 sm:p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">WhatsApp Commerce</h1>
-        <p className="text-gray-600">Manage your WhatsApp business integration and customer conversations</p>
-      </div>
-
-      {/* Connection Status */}
-      <div className="mb-8">
-        <ConnectionStatusCard connectedNumber={overview?.connected_number} isConnected={overview?.is_connected} />
-      </div>
-
-      {/* Stats Cards */}
-      <div className="mb-6 sm:mb-8">
-        <StatsCards stats={stats} />
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 mb-6 sm:mb-8">
-        <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Link href="/dashboard/whatsapp/connect">
-            <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2">
-              <PlusIcon className="w-5 h-5" />
-              Connect Number
-            </Button>
-          </Link>
-          <Link href="/dashboard/whatsapp/campaigns">
-            <Button className="w-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2">
-              <MegaphoneIcon className="w-5 h-5" />
-              Create Campaign
-            </Button>
-          </Link>
-          <Link href="/dashboard/whatsapp/conversations">
-            <Button variant="bordered" className="w-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2">
-              <ListBulletIcon className="w-5 h-5" />
-              View Conversations
-            </Button>
-          </Link>
-          <Link href="/dashboard/whatsapp/settings">
-            <Button variant="bordered" className="w-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2">
-              <Cog6ToothIcon className="w-5 h-5" />
-              Settings
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Recent Conversations */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">Recent Conversations</h2>
-          <Link href="/dashboard/whatsapp/conversations">
-            <Button variant="light" size="sm" className="text-blue-600">
-              View All
-            </Button>
-          </Link>
-        </div>
-        <RecentConversationsTable conversations={overview?.recent_conversations || []} />
-      </div>
-    </div>
-  );
 }

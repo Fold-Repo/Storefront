@@ -46,18 +46,18 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({ settings, onSubmit, 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-4 sm:space-y-6">
+    <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4 sm:p-6 space-y-4 sm:space-y-6">
       {/* Multi-Store Routing */}
-      <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+      <div className="flex items-center justify-between p-4 border border-zinc-200 rounded-lg">
         <div>
-          <h3 className="font-semibold text-gray-900 mb-1">Multi-Store Routing</h3>
-          <p className="text-sm text-gray-600">Allow customers to select which store to order from</p>
+          <h3 className="font-semibold text-zinc-900 mb-1">Multi-Store Routing</h3>
+          <p className="text-sm text-zinc-600">Allow customers to select which store to order from</p>
         </div>
         <button
           type="button"
           onClick={() => handleToggle("multi_store_routing")}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            formData.multi_store_routing ? "bg-blue-600" : "bg-gray-300"
+            formData.multi_store_routing ? "bg-blue-600" : "bg-zinc-300"
           }`}
         >
           <span
@@ -86,16 +86,16 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({ settings, onSubmit, 
       )}
 
       {/* Pickup Enabled */}
-      <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+      <div className="flex items-center justify-between p-4 border border-zinc-200 rounded-lg">
         <div>
-          <h3 className="font-semibold text-gray-900 mb-1">Allow Store Pickup</h3>
-          <p className="text-sm text-gray-600">Enable customers to pick up orders from your store</p>
+          <h3 className="font-semibold text-zinc-900 mb-1">Allow Store Pickup</h3>
+          <p className="text-sm text-zinc-600">Enable customers to pick up orders from your store</p>
         </div>
         <button
           type="button"
           onClick={() => handleToggle("pickup_enabled")}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            formData.pickup_enabled ? "bg-blue-600" : "bg-gray-300"
+            formData.pickup_enabled ? "bg-blue-600" : "bg-zinc-300"
           }`}
         >
           <span
@@ -107,16 +107,16 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({ settings, onSubmit, 
       </div>
 
       {/* Delivery Enabled */}
-      <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+      <div className="flex items-center justify-between p-4 border border-zinc-200 rounded-lg">
         <div>
-          <h3 className="font-semibold text-gray-900 mb-1">Allow Delivery</h3>
-          <p className="text-sm text-gray-600">Enable customers to have orders delivered</p>
+          <h3 className="font-semibold text-zinc-900 mb-1">Allow Delivery</h3>
+          <p className="text-sm text-zinc-600">Enable customers to have orders delivered</p>
         </div>
         <button
           type="button"
           onClick={() => handleToggle("delivery_enabled")}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            formData.delivery_enabled ? "bg-blue-600" : "bg-gray-300"
+            formData.delivery_enabled ? "bg-blue-600" : "bg-zinc-300"
           }`}
         >
           <span
@@ -129,16 +129,16 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({ settings, onSubmit, 
 
       {/* Payment Required for Delivery */}
       {formData.delivery_enabled && (
-        <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+        <div className="flex items-center justify-between p-4 border border-zinc-200 rounded-lg">
           <div>
-            <h3 className="font-semibold text-gray-900 mb-1">Payment Required for Delivery</h3>
-            <p className="text-sm text-gray-600">Require payment before processing delivery orders</p>
+            <h3 className="font-semibold text-zinc-900 mb-1">Payment Required for Delivery</h3>
+            <p className="text-sm text-zinc-600">Require payment before processing delivery orders</p>
           </div>
           <button
             type="button"
             onClick={() => handleToggle("payment_required_for_delivery")}
             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              formData.payment_required_for_delivery ? "bg-blue-600" : "bg-gray-300"
+              formData.payment_required_for_delivery ? "bg-blue-600" : "bg-zinc-300"
             }`}
           >
             <span
@@ -151,16 +151,16 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({ settings, onSubmit, 
       )}
 
       {/* Auto Welcome Message */}
-      <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+      <div className="flex items-center justify-between p-4 border border-zinc-200 rounded-lg">
         <div>
-          <h3 className="font-semibold text-gray-900 mb-1">Auto Welcome Message</h3>
-          <p className="text-sm text-gray-600">Automatically send a welcome message to new customers</p>
+          <h3 className="font-semibold text-zinc-900 mb-1">Auto Welcome Message</h3>
+          <p className="text-sm text-zinc-600">Automatically send a welcome message to new customers</p>
         </div>
         <button
           type="button"
           onClick={() => handleToggle("auto_welcome_message")}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            formData.auto_welcome_message ? "bg-blue-600" : "bg-gray-300"
+            formData.auto_welcome_message ? "bg-blue-600" : "bg-zinc-300"
           }`}
         >
           <span

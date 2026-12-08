@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useFormatMoney } from "@/components/dashboard/ui";
 import {
   ChatBubbleLeftRightIcon,
   ShoppingBagIcon,
@@ -18,12 +19,7 @@ interface StatsCardsProps {
 }
 
 export const StatsCards: React.FC<StatsCardsProps> = ({ stats }) => {
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: "GBP",
-    }).format(amount);
-  };
+  const formatCurrency = useFormatMoney();
 
   const cards = [
     {
@@ -60,18 +56,18 @@ export const StatsCards: React.FC<StatsCardsProps> = ({ stats }) => {
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
-          <div key={card.label} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
+          <div key={card.label} className="bg-white rounded-xl border border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">{card.label}</h3>
+              <h3 className="text-sm font-medium text-zinc-500">{card.label}</h3>
               <div className={`p-2 rounded-lg ${colorClasses[card.color as keyof typeof colorClasses]}`}>
                 <Icon className="w-5 h-5 text-white" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-bold text-gray-900">{card.value}</p>
+            <p className="text-2xl font-semibold tracking-tight text-zinc-900 tabular-nums">{card.value}</p>
           </div>
         );
       })}

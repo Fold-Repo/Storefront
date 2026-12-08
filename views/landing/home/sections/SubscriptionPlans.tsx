@@ -1,190 +1,114 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Button } from "@/components/ui";
-import { CheckCircleIcon, SparklesIcon } from "@heroicons/react/24/outline";
-import { getSubscriptionPlans, SubscriptionPlan } from "@/services/subscription";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { CheckIcon } from "@heroicons/react/24/outline";
+import { getSubscriptionPlans, type SubscriptionPlan } from "@/services/subscription";
+import { SectionHeading, staggerChild, staggerParent } from "./motion";
 
+const CURRENCY_SYMBOL: Record<string, string> = { GBP: "£", USD: "$", EUR: "€", NGN: "₦" };
+
+const isFeatured = (plan: SubscriptionPlan) => Boolean(plan.popular) || plan.name.toLowerCase() === "gold";
+
+const intervalLabel = (interval?: string) => {
+  if (!interval) return "month";
+  return interval.replace(/ly$/, "");
+};
+
+/** Plans come from the backend (with built-in defaults when it is unavailable). */
 export const SubscriptionPlans = () => {
-  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [plans, setPlans] = useState<SubscriptionPlan[] | null>(null);
 
   useEffect(() => {
-    const fetchPlans = async () => {
-      try {
-        setLoading(true);
-        const fetchedPlans = await getSubscriptionPlans();
-        setPlans(fetchedPlans);
-      } catch (error) {
-        console.error("Error fetching subscription plans:", error);
-        // Default plans will be returned by the service
-        const defaultPlans = await getSubscriptionPlans();
-        setPlans(defaultPlans);
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+    getSubscriptionPlans()
+      .then((p) => active && setPlans(p))
+      .catch(() => active && setPlans([]));
+    return () => {
+      active = false;
     };
-
-    fetchPlans();
   }, []);
 
-  if (loading) {
-    return (
-      <section className="bg-white py-16 lg:py-24">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 mb-4">
-              Choose Your Plan
-            </h2>
-            <p className="text-lg text-neutral-600">
-              Select the perfect plan for your business needs
-            </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="p-8 bg-neutral-100 rounded-xl animate-pulse"
-              >
-                <div className="h-8 bg-neutral-200 rounded mb-4"></div>
-                <div className="h-12 bg-neutral-200 rounded mb-6"></div>
-                <div className="space-y-3">
-                  {[1, 2, 3, 4].map((j) => (
-                    <div key={j} className="h-4 bg-neutral-200 rounded"></div>
-                  ))}
-                </div>
-              </div>
+  return (
+    <section id="pricing" className="scroll-mt-20 bg-white py-20 sm:py-28" aria-labelledby="pricing-title">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div id="pricing-title">
+          <SectionHeading
+            eyebrow="Pricing"
+            title="Simple plans that grow with you"
+            description="Every plan includes the visual builder, themes, checkout and POS sync. Try any plan free for 14 days."
+          />
+        </div>
+
+        {plans === null ? (
+          <div className="mx-auto mt-14 grid max-w-5xl gap-6 md:grid-cols-3" aria-busy="true" aria-label="Loading plans">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-96 animate-pulse rounded-3xl bg-slate-100 motion-reduce:animate-none" />
             ))}
           </div>
-        </div>
-      </section>
-    );
-  }
+        ) : (
+          <motion.ul
+            variants={staggerParent}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true, margin: "-60px" }}
+            className="mx-auto mt-14 grid max-w-5xl items-stretch gap-6 md:grid-cols-3"
+          >
+            {plans.map((plan, index) => {
+              const featured = isFeatured(plan);
+              const symbol = CURRENCY_SYMBOL[plan.currency ?? "GBP"] ?? "";
+              return (
+                <motion.li
+                  key={plan.id ?? index}
+                  variants={staggerChild}
+                  whileHover={{ y: -6 }}
+                  className={`relative flex flex-col rounded-3xl p-7 ${
+                    featured
+                      ? "bg-slate-900 text-white shadow-2xl shadow-indigo-900/30 ring-1 ring-slate-900 md:-my-4 md:py-11"
+                      : "border border-slate-200 bg-white text-slate-900 shadow-sm"
+                  }`}
+                >
+                  {featured && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-3 py-1 text-xs font-semibold text-white shadow">
+                      Most popular
+                    </span>
+                  )}
+                  <h3 className="text-lg font-semibold">{plan.name}</h3>
+                  {plan.description && <p className={`mt-1 text-sm ${featured ? "text-slate-300" : "text-slate-600"}`}>{plan.description}</p>}
+                  <p className="mt-6 flex items-baseline gap-1">
+                    <span className="text-4xl font-bold tracking-tight">
+                      {symbol}
+                      {plan.price}
+                    </span>
+                    <span className={`text-sm ${featured ? "text-slate-400" : "text-slate-500"}`}>/{intervalLabel(plan.interval)}</span>
+                  </p>
+                  <ul className="mt-6 flex-1 space-y-3 text-sm">
+                    {(plan.features ?? []).map((f) => (
+                      <li key={f} className="flex items-start gap-2.5">
+                        <CheckIcon className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? "text-indigo-300" : "text-indigo-600"}`} aria-hidden />
+                        <span className={featured ? "text-slate-200" : "text-slate-700"}>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href="/signup"
+                    className={`mt-8 rounded-xl px-4 py-3 text-center text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
+                      featured
+                        ? "bg-white text-slate-900 hover:bg-indigo-50 focus-visible:ring-offset-slate-900"
+                        : "bg-slate-900 text-white hover:bg-slate-800"
+                    }`}
+                  >
+                    Start free trial
+                    <span className="sr-only"> on the {plan.name} plan</span>
+                  </Link>
+                </motion.li>
+              );
+            })}
+          </motion.ul>
+        )}
 
-  return (
-    <section id="pricing" className="bg-white py-16 lg:py-24">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-full mb-4">
-            <SparklesIcon className="w-5 h-5 text-blue-600" />
-            <span className="text-sm font-medium text-blue-700">
-              Flexible Pricing
-            </span>
-          </div>
-          <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 mb-4">
-            Choose Your Plan
-          </h2>
-          <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
-            Select the perfect plan for your business needs. All plans include
-            our AI-powered storefront builder.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto">
-          {plans.map((plan, index) => (
-            <div
-              key={plan.id || index}
-              className={`relative p-8 rounded-xl border-2 transition-all ${
-                plan.popular || plan.name.toLowerCase() === "gold"
-                  ? "border-blue-500 bg-blue-600 shadow-xl scale-105"
-                  : "border-neutral-200 bg-white hover:border-blue-300 hover:shadow-lg"
-              }`}
-            >
-              {plan.popular && (
-                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                  <span className="bg-blue-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
-                    Most Popular
-                  </span>
-                </div>
-              )}
-
-              <div className="mb-6">
-                <h3 className={`text-2xl font-bold mb-2 ${
-                  plan.popular || plan.name.toLowerCase() === "gold"
-                    ? "text-white"
-                    : "text-neutral-900"
-                }`}>
-                  {plan.name}
-                </h3>
-                {plan.description && (
-                  <p className={`text-sm ${
-                    plan.popular || plan.name.toLowerCase() === "gold"
-                      ? "text-white/90"
-                      : "text-neutral-600"
-                  }`}>{plan.description}</p>
-                )}
-              </div>
-
-              <div className="mb-6">
-                <div className="flex items-baseline gap-1">
-                  <span className={`text-4xl font-bold ${
-                    plan.popular || plan.name.toLowerCase() === "gold"
-                      ? "text-white"
-                      : "text-neutral-900"
-                  }`}>
-                    £{plan.price}
-                  </span>
-                  <span className={
-                    plan.popular || plan.name.toLowerCase() === "gold"
-                      ? "text-white/80"
-                      : "text-neutral-600"
-                  }>
-                    /{plan.interval || "month"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mb-8 space-y-4">
-                {plan.features && plan.features.length > 0 ? (
-                  plan.features.map((feature, featureIndex) => (
-                    <div key={featureIndex} className="flex items-start gap-3">
-                      <CheckCircleIcon
-                        className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
-                          plan.popular || plan.name.toLowerCase() === "gold"
-                            ? "text-white"
-                            : "text-blue-600"
-                        }`}
-                      />
-                      <span className={
-                        plan.popular || plan.name.toLowerCase() === "gold"
-                          ? "text-white/90"
-                          : "text-neutral-700"
-                      }>{feature}</span>
-                    </div>
-                  ))
-                ) : (
-                  <p className={
-                    plan.popular || plan.name.toLowerCase() === "gold"
-                      ? "text-white/70 text-sm"
-                      : "text-neutral-500 text-sm"
-                  }>No features listed</p>
-                )}
-              </div>
-
-              <Button
-                onPress={() => {
-                  // Handle plan selection
-                  console.log("Selected plan:", plan);
-                }}
-                color="primary"
-                variant={plan.popular || plan.name.toLowerCase() === "gold" ? "solid" : "bordered"}
-                className={`w-full py-3 font-semibold ${
-                  plan.popular || plan.name.toLowerCase() === "gold"
-                    ? "text-blue-600 bg-white hover:bg-blue-50"
-                    : "bg-blue-600 hover:bg-blue-700 text-white border-blue-600"
-                }`}
-              >
-                Get Started
-              </Button>
-            </div>
-          ))}
-        </div>
-
-        <div className="text-center mt-12">
-          <p className="text-sm text-neutral-500">
-            All plans include a 14-day free trial. No credit card required.
-          </p>
-        </div>
+        <p className="mt-10 text-center text-sm text-slate-500">14-day free trial on every plan. No credit card required. Cancel anytime.</p>
       </div>
     </section>
   );

@@ -19,6 +19,8 @@ export interface UserBusiness {
   business_registration_number: string;
   product_service: string;
   product_description: string;
+  /** ISO code chosen at sign-up; null for accounts that haven't chosen one yet. */
+  currency?: string | null;
   created_at: string;
 }
 
@@ -54,6 +56,8 @@ export interface UserData {
   role: UserRole;
   permissions: UserPermission[];
   business: UserBusiness;
+  /** Every business the user owns or works for, as login and /users/profile return it. */
+  businesses?: UserBusiness[] | null;
   stores: UserStore[];
   address: UserAddress;
   role_id: number;

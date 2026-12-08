@@ -21,6 +21,8 @@ export interface StorefrontConfig {
   customDomain?: string;
   companyName: string;
   businessNiche: string;
+  /** Backend business id for API calls (e.g. products, categories). Falls back to userId if not set. */
+  businessId?: string | number;
   theme: {
     primaryColor: string;
     fontFamily: string;
@@ -80,6 +82,30 @@ export async function loadStorefrontPage(
   }
 }
 
+export interface StorefrontSharedLayout {
+  header: string | null;
+  footer: string | null;
+}
+
+/**
+ * Load shared header and footer for a storefront (when using shared layout).
+ * Returns nulls when not set (legacy full-page HTML).
+ */
+export async function loadStorefrontSharedLayout(
+  storefrontId: string
+): Promise<StorefrontSharedLayout> {
+  switch (STORAGE_BACKEND) {
+    case 'firebase':
+      return await loadStorefrontSharedLayoutFromFirebase(storefrontId);
+    case 'supabase':
+      return await loadStorefrontSharedLayoutFromSupabase(storefrontId);
+    case 's3':
+      return await loadStorefrontSharedLayoutFromS3(storefrontId);
+    default:
+      return await loadStorefrontSharedLayoutFromFirebase(storefrontId);
+  }
+}
+
 // Helper function to safely convert Firestore timestamps to Date
 function toDate(value: any): Date {
   if (!value) return new Date();
@@ -131,6 +157,7 @@ async function loadStorefrontConfigFromFirebase(
         customDomain: data.customDomain,
         companyName: data.companyName,
         businessNiche: data.businessNiche || data.businessNiche,
+        businessId: data.businessId ?? data.business_id,
         theme: data.theme,
         layout: data.layout || 'multi-page',
         logoUrl: data.logoUrl,
@@ -163,6 +190,7 @@ async function loadStorefrontConfigFromFirebase(
         customDomain: data.customDomain,
         companyName: data.companyName,
         businessNiche: data.businessNiche,
+        businessId: data.businessId ?? data.business_id,
         theme: data.theme,
         layout: data.layout || 'multi-page',
         logoUrl: data.logoUrl,
@@ -192,6 +220,7 @@ async function loadStorefrontConfigFromFirebase(
         customDomain: data.customDomain,
         companyName: data.companyName,
         businessNiche: data.businessNiche,
+        businessId: data.businessId ?? data.business_id,
         theme: data.theme,
         layout: data.layout || 'multi-page',
         logoUrl: data.logoUrl,
@@ -221,6 +250,7 @@ async function loadStorefrontConfigFromFirebase(
         customDomain: data.customDomain,
         companyName: data.companyName,
         businessNiche: data.businessNiche,
+        businessId: data.businessId ?? data.business_id,
         theme: data.theme,
         layout: data.layout || 'multi-page',
         logoUrl: data.logoUrl,
@@ -308,6 +338,47 @@ async function loadStorefrontPageFromFirebase(
   }
 }
 
+async function loadStorefrontSharedLayoutFromFirebase(
+  storefrontId: string
+): Promise<StorefrontSharedLayout> {
+  try {
+    const { db } = await import('@/lib/firebaseConfig');
+    const { collection, query, where, getDocs, limit, doc, getDoc } = await import('firebase/firestore');
+
+    const userStorefrontsRef = doc(db, 'user_storefronts', storefrontId);
+    const userStorefrontsDoc = await getDoc(userStorefrontsRef);
+
+    let siteDoc = null;
+    if (userStorefrontsDoc.exists()) {
+      siteDoc = userStorefrontsDoc.data();
+    } else {
+      const sitesRef = collection(db, 'storefront_sites');
+      const subdomainQuery = query(sitesRef, where('subdomain', '==', storefrontId), limit(1));
+      const subdomainSnapshot = await getDocs(subdomainQuery);
+      if (!subdomainSnapshot.empty) {
+        siteDoc = subdomainSnapshot.docs[0].data();
+      } else {
+        const userIdQuery = query(sitesRef, where('userId', '==', storefrontId), limit(1));
+        const userIdSnapshot = await getDocs(userIdQuery);
+        if (!userIdSnapshot.empty) {
+          siteDoc = userIdSnapshot.docs[0].data();
+        }
+      }
+    }
+
+    if (!siteDoc) {
+      return { header: null, footer: null };
+    }
+
+    const header = siteDoc.sharedHeader?.html ?? null;
+    const footer = siteDoc.sharedFooter?.html ?? null;
+    return { header, footer };
+  } catch (error) {
+    console.error('Error loading shared layout from Firebase:', error);
+    return { header: null, footer: null };
+  }
+}
+
 // Supabase implementations (placeholder)
 async function loadStorefrontConfigFromSupabase(
   identifier: string
@@ -338,4 +409,12 @@ async function loadStorefrontPageFromS3(
 ): Promise<StorefrontPage | null> {
   // TODO: Implement S3 page loading
   return null;
+}
+
+async function loadStorefrontSharedLayoutFromSupabase(storefrontId: string): Promise<StorefrontSharedLayout> {
+  return { header: null, footer: null };
+}
+
+async function loadStorefrontSharedLayoutFromS3(storefrontId: string): Promise<StorefrontSharedLayout> {
+  return { header: null, footer: null };
 }

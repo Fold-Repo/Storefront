@@ -89,10 +89,16 @@ export const generatePage = async (params: GeneratePageParams): Promise<Generate
   return await generatePageWithAI(params);
 };
 
+export interface GenerateCompleteSiteResult {
+  pages: Record<string, GeneratedPage>;
+  sharedHeader: { html: string };
+  sharedFooter: { html: string };
+}
+
 /**
- * Generate complete e-commerce site
+ * Generate complete e-commerce site with shared header/footer (edit once, reflect everywhere).
  */
-export const generateCompleteSite = async (params: GenerateSiteParams): Promise<Record<string, GeneratedPage>> => {
+export const generateCompleteSite = async (params: GenerateSiteParams): Promise<GenerateCompleteSiteResult> => {
   const { wizardData, userId } = params;
   const isSinglePage = wizardData.layout === 'single-page';
 
@@ -121,6 +127,16 @@ export const generateCompleteSite = async (params: GenerateSiteParams): Promise<
     primaryCtaText: 'Shop Now',
     secondaryCtaText: 'Learn More',
   };
+
+  // Shared header and footer (single source of truth for all pages)
+  const layoutParams = {
+    companyName: wizardData.companyName,
+    businessNiche: wizardData.ideaScope,
+    description: wizardData.description,
+    theme,
+  };
+  const sharedHeader = { html: getSharedHeaderHtml(layoutParams) };
+  const sharedFooter = { html: getSharedFooterHtml(layoutParams) };
 
   // Get user plan tier if userId is provided
   let planTier: 'Lite' | 'Pro' | 'Enterprise' | 'Free' = isSinglePage ? 'Lite' : 'Pro';
@@ -178,7 +194,7 @@ export const generateCompleteSite = async (params: GenerateSiteParams): Promise<
             companyName: wizardData.companyName,
             description: wizardData.description,
             theme,
-          }),
+          }, { returnBodyOnly: true }),
           css: generateThemeCSS(theme),
           metadata: {
             title: `${wizardData.companyName} - ${getPageTitle(pageType)}`,
@@ -194,7 +210,7 @@ export const generateCompleteSite = async (params: GenerateSiteParams): Promise<
     generatedPages[result.pageType] = result.page;
   });
 
-  // Generate optional pages with basic templates (faster)
+  // Generate optional pages with basic templates (body-only; header/footer are shared)
   if (!isSinglePage) {
     for (const pageType of optionalPages) {
       console.log(`📄 Creating basic template for optional page: ${pageType}`);
@@ -205,7 +221,7 @@ export const generateCompleteSite = async (params: GenerateSiteParams): Promise<
           companyName: wizardData.companyName,
           description: wizardData.description,
           theme,
-        }),
+        }, { returnBodyOnly: true }),
         css: generateThemeCSS(theme),
         metadata: {
           title: `${wizardData.companyName} - ${getPageTitle(pageType)}`,
@@ -216,7 +232,7 @@ export const generateCompleteSite = async (params: GenerateSiteParams): Promise<
   }
 
   console.log('🎉 Complete site generation finished. Generated pages:', Object.keys(generatedPages).length);
-  return generatedPages;
+  return { pages: generatedPages, sharedHeader, sharedFooter };
 };
 
 /**
@@ -292,10 +308,10 @@ async function generatePageWithAI(params: GeneratePageParams): Promise<Generated
       stack: error.stack,
     });
 
-    // Fallback to basic template if AI generation fails
+    // Fallback to basic template if AI generation fails (body-only for shared layout)
     console.warn('⚠️ Falling back to basic template for:', params.pageType);
     return {
-      html: generateBasicHTML(params),
+      html: generateBasicHTML(params, { returnBodyOnly: true }),
       css: generateThemeCSS(params.theme),
       metadata: {
         title: `${params.companyName} - ${getPageTitle(params.pageType)}`,
@@ -354,32 +370,12 @@ function generateThemeCSS(theme: GeneratePageParams['theme']): string {
 }
 
 /**
- * Generate basic HTML structure with Tailwind CSS styling
- * This provides high-quality fallback templates for each page type
+ * Shared header HTML fragment (single source of truth for all pages).
+ * Used by generateBasicHTML and by generateCompleteSite for shared layout.
  */
-function generateBasicHTML(params: GeneratePageParams): string {
-  const { pageType, companyName, businessNiche, theme, description } = params;
-  const year = new Date().getFullYear();
-
-  // Common head section with Tailwind CDN
-  const head = `
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${companyName} - ${getPageTitle(pageType)}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=${theme.fontFamily.replace(' ', '+')}:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-      body { font-family: '${theme.fontFamily}', sans-serif; }
-      .primary-bg { background-color: ${theme.primaryColor}; }
-      .primary-text { color: ${theme.primaryColor}; }
-      .primary-border { border-color: ${theme.primaryColor}; }
-    </style>
-  `;
-
-  // Common header with dynamic menu placeholder
-  const header = `
+export function getSharedHeaderHtml(params: Pick<GeneratePageParams, 'companyName' | 'theme'>): string {
+  const { companyName } = params;
+  return `
     <header class="bg-white shadow-sm sticky top-0 z-50">
       <nav class="container mx-auto px-4 py-4 flex items-center justify-between">
         <a href="/" class="text-2xl font-bold primary-text">${companyName}</a>
@@ -387,9 +383,16 @@ function generateBasicHTML(params: GeneratePageParams): string {
       </nav>
     </header>
   `;
+}
 
-  // Common footer
-  const footer = `
+/**
+ * Shared footer HTML fragment (single source of truth for all pages).
+ * Used by generateBasicHTML and by generateCompleteSite for shared layout.
+ */
+export function getSharedFooterHtml(params: Pick<GeneratePageParams, 'companyName' | 'businessNiche' | 'description'>): string {
+  const { companyName, businessNiche, description } = params;
+  const year = new Date().getFullYear();
+  return `
     <footer class="bg-gray-900 text-white py-12">
       <div class="container mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-8">
         <div>
@@ -416,6 +419,36 @@ function generateBasicHTML(params: GeneratePageParams): string {
         &copy; ${year} ${companyName}. All rights reserved.
       </div>
     </footer>
+  `;
+}
+
+/**
+ * Generate basic HTML structure with Tailwind CSS styling
+ * This provides high-quality fallback templates for each page type.
+ * When options.returnBodyOnly is true, returns only the main content (no document/header/footer).
+ */
+function generateBasicHTML(params: GeneratePageParams, options?: { returnBodyOnly?: boolean }): string {
+  const { pageType, companyName, businessNiche, theme, description } = params;
+  const returnBodyOnly = options?.returnBodyOnly === true;
+
+  const header = getSharedHeaderHtml({ companyName, theme });
+  const footer = getSharedFooterHtml({ companyName, businessNiche, description });
+
+  // Common head section with Tailwind CDN (not used when returnBodyOnly)
+  const head = `
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${companyName} - ${getPageTitle(pageType)}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=${theme.fontFamily.replace(' ', '+')}:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: '${theme.fontFamily}', sans-serif; }
+      .primary-bg { background-color: ${theme.primaryColor}; }
+      .primary-text { color: ${theme.primaryColor}; }
+      .primary-border { border-color: ${theme.primaryColor}; }
+    </style>
   `;
 
   // Data fetching script placeholder
@@ -656,6 +689,10 @@ function generateBasicHTML(params: GeneratePageParams): string {
           </div>
         </section>
       `;
+  }
+
+  if (returnBodyOnly) {
+    return `<main class="flex-grow">${mainContent}</main>`;
   }
 
   return `

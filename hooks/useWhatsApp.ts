@@ -5,6 +5,7 @@ import {
   connectWhatsAppNumber,
   updateNumberToken,
   deleteWhatsAppNumber,
+  exchangeFacebookToken,
   getWhatsAppSettings,
   updateWhatsAppSettings,
   getWhatsAppSessions,
@@ -19,6 +20,7 @@ import {
   createCampaign,
   runCampaign,
 } from "@/lib/api/whatsapp";
+import type { ExchangeTokenInput } from "@/lib/api/whatsapp";
 import type {
   ConnectNumberInput,
   UpdateSettingsInput,
@@ -29,6 +31,8 @@ import type {
   CampaignFilters,
   CreateCampaignInput,
   RunCampaignInput,
+  MarketingCampaign,
+  PaginatedResponse,
 } from "@/types/whatsapp";
 
 // Overview
@@ -79,6 +83,20 @@ export function useDeleteNumber(businessId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteWhatsAppNumber(businessId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["whatsapp", "numbers", businessId] });
+      queryClient.invalidateQueries({ queryKey: ["whatsapp", "overview", businessId] });
+    },
+  });
+}
+
+/**
+ * Hook for exchanging Facebook OAuth token via Meta Embedded Signup
+ */
+export function useExchangeFacebookToken(businessId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: ExchangeTokenInput) => exchangeFacebookToken(businessId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "numbers", businessId] });
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "overview", businessId] });
@@ -176,12 +194,17 @@ export function useImportSubscribers() {
 }
 
 // Campaigns
-export function useCampaigns(businessId: number, filters?: Omit<CampaignFilters, "business_id">) {
+export function useCampaigns(
+  businessId: number,
+  filters?: Omit<CampaignFilters, "business_id">,
+  options?: { refetchInterval?: (data: PaginatedResponse<MarketingCampaign> | undefined) => number | false },
+) {
   return useQuery({
     queryKey: ["whatsapp", "campaigns", businessId, filters],
     queryFn: () => getCampaigns({ business_id: businessId, ...filters }),
     enabled: !!businessId,
     select: (response) => response.data,
+    refetchInterval: options?.refetchInterval ? (query) => options.refetchInterval!(query.state.data?.data) : undefined,
   });
 }
 
@@ -207,8 +230,9 @@ export function useCreateCampaign() {
 export function useRunCampaign(businessId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ campaignId, phoneNumberId }: { campaignId: number; phoneNumberId: string }) =>
-      runCampaign(campaignId, { phone_number_id: phoneNumberId }, businessId),
+    // Without phoneNumberId the server uses the business's connected number.
+    mutationFn: ({ campaignId, phoneNumberId }: { campaignId: number; phoneNumberId?: string }) =>
+      runCampaign(campaignId, phoneNumberId ? { phone_number_id: phoneNumberId } : {}, businessId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "campaigns"] });
     },
