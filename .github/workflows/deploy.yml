@@ -220,6 +220,8 @@ jobs:
           export NVM_DIR="$HOME/.nvm"
           [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
           nvm use 20 >/dev/null 2>&1 || true
+          # Next 16 needs Node >= 20.9; fail here rather than crash-loop under PM2.
+          node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<20||(a===20&&b<9)) { console.error("❌ Node "+process.version+" is too old (need >= 20.9). Run: nvm install 20"); process.exit(1) }'
           node --version
 
           echo "🚀 Starting deployment..."
@@ -251,14 +253,12 @@ jobs:
 
           mkdir -p logs
 
-          # Restart application with PM2
+          # Restart application with PM2. Delete then start, not reload: a reload keeps
+          # the old process definition (script, cwd, node), so a process first started
+          # another way (e.g. `npm start`) would never pick up this file.
           echo "🔄 Restarting application..."
-          if pm2 list | grep -q "storefront"; then
-            pm2 reload ecosystem.config.js --update-env
-          else
-            pm2 start ecosystem.config.js
-          fi
-
+          pm2 delete storefront >/dev/null 2>&1 || true
+          pm2 start ecosystem.config.js
           pm2 save
 
           # Health check
@@ -280,6 +280,7 @@ jobs:
           pm2 status
 
           if [ "$HEALTHY" != "1" ]; then
+            pm2 logs storefront --lines 60 --nostream || true
             echo "❌ Health check failed. Run this workflow with action 'rollback' to restore the previous release."
             exit 1
           fi
@@ -363,12 +364,22 @@ jobs:
           done
 
           # Restart
-          pm2 reload ecosystem.config.js --update-env
+          pm2 delete storefront >/dev/null 2>&1 || true
+          pm2 start ecosystem.config.js
           pm2 save
 
           # Health check
           sleep 5
-          curl -sf -o /dev/null http://localhost:3000 || exit 1
+          HEALTHY=0
+          for i in 1 2 3 4 5; do
+            if curl -sf -o /dev/null http://localhost:3000; then HEALTHY=1; break; fi
+            sleep 3
+          done
+          if [ "$HEALTHY" != "1" ]; then
+            pm2 logs storefront --lines 60 --nostream || true
+            echo "❌ Health check failed after rollback."
+            exit 1
+          fi
 
           echo "✅ Rollback completed successfully!"
           ENDSSH
