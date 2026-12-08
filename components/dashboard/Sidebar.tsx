@@ -8,7 +8,6 @@ import {
     BuildingStorefrontIcon,
     ChevronUpDownIcon,
     CheckIcon,
-    PlusIcon,
 } from "@heroicons/react/24/outline";
 import { NAV_GROUPS, isNavActive } from "./nav";
 import { cx } from "./ui";
@@ -112,7 +111,9 @@ export const StoreSwitcher: React.FC<{ collapsed?: boolean; onNavigate?: () => v
         <div className="relative" ref={ref}>
             <button
                 type="button"
-                onClick={() => (sites.length ? setOpen((o) => !o) : createNew())}
+                // One store per business: the list only opens for businesses that still have
+                // several stores from before that rule.
+                onClick={() => (sites.length > 1 ? setOpen((o) => !o) : sites.length === 0 ? createNew() : undefined)}
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 title={collapsed ? name : undefined}
@@ -132,7 +133,7 @@ export const StoreSwitcher: React.FC<{ collapsed?: boolean; onNavigate?: () => v
                         </span>
                     )}
                 </span>
-                {!collapsed && <ChevronUpDownIcon className="h-4 w-4 shrink-0 text-zinc-500" />}
+                {!collapsed && sites.length > 1 && <ChevronUpDownIcon className="h-4 w-4 shrink-0 text-zinc-500" />}
             </button>
 
             {open && (
@@ -172,12 +173,6 @@ export const StoreSwitcher: React.FC<{ collapsed?: boolean; onNavigate?: () => v
                             );
                         })}
                     </ul>
-                    <div className="border-t border-zinc-100 p-1">
-                        <button type="button" onClick={createNew} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
-                            <PlusIcon className="h-4 w-4 text-zinc-500" />
-                            Create storefront
-                        </button>
-                    </div>
                 </div>
             )}
         </div>
