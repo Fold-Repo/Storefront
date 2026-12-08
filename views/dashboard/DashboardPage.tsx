@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/useToast";
 import { CaptivatingLoader } from "@/components/ui";
 import { StorefrontWizard, StorefrontData } from "@/components/wizard";
 import { generateCompleteSite } from "@/services/ai";
-import { canCreateStorefront, incrementStorefrontCount, incrementPageCount, getUserPlan } from "@/services/planLimits";
+import { canCreateStorefront, incrementStorefrontCount, incrementPageCount } from "@/services/planLimits";
 import {
   ChartBarIcon,
   ArrowRightIcon,
@@ -90,8 +90,6 @@ export const DashboardPage = () => {
   const [generating, setGenerating] = useState(false);
 
   // Plan limits
-  const [canCreate, setCanCreate] = useState(true);
-  const [maxStorefronts, setMaxStorefronts] = useState(1);
 
   // Trends chart
   const [salesData, setSalesData] = useState<any[]>([]);
@@ -108,13 +106,18 @@ export const DashboardPage = () => {
   const [overviewLoading, setOverviewLoading] = useState(true);
   const { data: waOverview } = useWhatsAppOverview(user?.business_id || 0);
 
+  // One store per business: products, stock and orders belong to the business, so a
+  // second store would only sell the same catalogue under another address.
+  const canCreate = !sitesLoading && allSites.length === 0;
+
   // The sidebar's "Create storefront" opens the wizard here via /dashboard?new=1.
   useEffect(() => {
+    if (sitesLoading) return;
     if (new URLSearchParams(window.location.search).get("new") === "1") {
-      setWizardOpen(true);
+      if (allSites.length === 0) setWizardOpen(true);
       router.replace("/dashboard");
     }
-  }, [router]);
+  }, [router, sitesLoading, allSites.length]);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -151,23 +154,6 @@ export const DashboardPage = () => {
       cancelled = true;
     };
   }, [isAuthenticated]);
-
-  // Plan limits decide whether another storefront can be created.
-  useEffect(() => {
-    if (!user || !isAuthenticated || sitesLoading) return;
-    const userId = String(user.user_id || (user as any).uid || (user as any).id);
-    getUserPlan(userId)
-      .then((plan) => {
-        const max = plan?.limits?.maxStorefronts || 1;
-        setMaxStorefronts(max);
-        setCanCreate(allSites.length < max);
-      })
-      .catch((planError) => {
-        console.warn("Could not load plan limits:", planError);
-        setCanCreate(allSites.length < 1);
-        setMaxStorefronts(1);
-      });
-  }, [user, isAuthenticated, sitesLoading, allSites.length]);
 
   const loadAnalytics = async (period: "daily" | "weekly" | "monthly" = timePeriod) => {
     if (!user?.business_id) return;
@@ -497,6 +483,12 @@ export const DashboardPage = () => {
             try {
               setGenerating(true);
               setWizardOpen(false);
+
+              if (allSites.length > 0) {
+                showError("Your business already has a store. Each business can have one store.");
+                setGenerating(false);
+                return;
+              }
 
               // Check storefront limit before creating
               const userId = String(user.user_id || (user as any).uid || (user as any).id);

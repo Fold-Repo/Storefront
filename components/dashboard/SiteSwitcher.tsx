@@ -5,8 +5,6 @@ import { GeneratedSite } from '@/services/firebase';
 import {
     GlobeAltIcon,
     CheckCircleIcon,
-    PlusIcon,
-    ArrowUpIcon,
     ChevronDownIcon
 } from '@heroicons/react/24/outline';
 import { getSubdomainWithDomain } from '@/utils/domain';
@@ -15,20 +13,18 @@ interface SiteSwitcherProps {
     sites: GeneratedSite[];
     activeSite: GeneratedSite | null;
     onSelect: (site: GeneratedSite) => void;
-    onCreateNew: () => void;
-    canCreate: boolean;
-    maxSites: number;
-    onUpgrade: () => void;
 }
+
+/**
+ * Picks between a business's stores. A business has one store now; this is only
+ * shown to businesses that still have several from before that rule, so it offers
+ * no way to create another.
+ */
 
 export const SiteSwitcher: React.FC<SiteSwitcherProps> = ({
     sites,
     activeSite,
     onSelect,
-    onCreateNew,
-    canCreate,
-    maxSites,
-    onUpgrade,
 }) => {
     const [isOpen, setIsOpen] = React.useState(false);
 
@@ -96,33 +92,6 @@ export const SiteSwitcher: React.FC<SiteSwitcherProps> = ({
                                         )}
                                     </button>
                                 ))
-                            )}
-                        </div>
-
-                        {/* Footer Actions */}
-                        <div className="border-t border-neutral-100 p-2">
-                            {canCreate ? (
-                                <button
-                                    onClick={() => {
-                                        onCreateNew();
-                                        setIsOpen(false);
-                                    }}
-                                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg font-semibold text-sm hover:bg-blue-700 transition-colors"
-                                >
-                                    <PlusIcon className="w-4 h-4" />
-                                    Create New Storefront
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => {
-                                        onUpgrade();
-                                        setIsOpen(false);
-                                    }}
-                                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-semibold text-sm hover:opacity-90 transition-opacity"
-                                >
-                                    <ArrowUpIcon className="w-4 h-4" />
-                                    Upgrade to Create More ({sites.length}/{maxSites})
-                                </button>
                             )}
                         </div>
                     </div>

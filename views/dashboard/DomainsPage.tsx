@@ -234,16 +234,12 @@ export const DomainsPage = () => {
                 title="Domains"
                 description="Your store's web address, custom domain and classic editor pages."
                 actions={
-                    allSites.length > 0 ? (
+                    allSites.length > 1 ? (
                         <div className="w-full sm:w-72">
                             <SiteSwitcher
                                 sites={allSites}
                                 activeSite={activeSite}
                                 onSelect={handleSiteSelect}
-                                onCreateNew={() => router.push("/dashboard")}
-                                canCreate={true}
-                                maxSites={10}
-                                onUpgrade={() => router.push('/dashboard/settings?tab=billing')}
                             />
                         </div>
                     ) : undefined

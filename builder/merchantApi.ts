@@ -42,8 +42,21 @@ export const merchantApi = {
     return (await apiClient.get<Envelope<StorefrontSummary[]>>("/storefronts")).data.data;
   },
 
+  /** A business has one store; the API refuses a second (409 STORE_EXISTS). */
   async createStorefront(input: { handle: string; name?: string; currency?: string }) {
     return (await apiClient.post<Envelope<StorefrontSummary>>("/storefronts", input)).data.data;
+  },
+
+  /**
+   * Deletes one of a business's extra stores (made before the one-store rule), with its pages.
+   * The API refuses the last store and any store with orders or a connected domain.
+   */
+  async removeStorefront(storefrontId: number) {
+    await apiClient.delete(`/storefronts/${storefrontId}`);
+  },
+
+  async setStorefrontStatus(storefrontId: number, status: "active" | "inactive") {
+    return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, { status })).data.data;
   },
 
   /** Saves the store-wide theme as a draft; publishing any page makes it live. */
