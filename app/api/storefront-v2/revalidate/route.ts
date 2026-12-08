@@ -1,5 +1,5 @@
 /**
- * POST /api/storefront-v2/revalidate  { storefrontId: number }
+ * POST /api/storefront-v2/revalidate  { storefrontId: number, domains?: string[] }
  *
  * Called by the builder right after Publish so the live store shows the new
  * version immediately instead of after the cache window. Ownership is checked
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => null)) as { storefrontId?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { storefrontId?: unknown; domains?: unknown } | null;
   const storefrontId = Number(body?.storefrontId);
   if (!Number.isInteger(storefrontId) || storefrontId <= 0) {
     return NextResponse.json({ error: "storefrontId is required" }, { status: 400 });
@@ -41,7 +41,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Storefront not found" }, { status: 404 });
   }
 
-  const tags = [storefront.handle, storefront.customDomain]
+  // A domain just removed (or just verified) is no longer (or not yet) the store's live domain, but its
+  // cached responses must go too. Dropping a cache entry is harmless, so a hostname is all we check.
+  const domains = (Array.isArray(body?.domains) ? body.domains : [])
+    .filter((d): d is string => typeof d === "string" && /^[a-z0-9.-]{4,253}$/i.test(d))
+    .slice(0, 2);
+  const tags = [storefront.handle, storefront.customDomain, ...domains]
     .filter((key): key is string => Boolean(key))
     .map(storefrontCacheTag);
   // expire: 0 = drop now, so the next shopper request fetches the new version.

@@ -24,6 +24,7 @@ import type {
   PageMeta,
   ProductStatus,
   PageVersion,
+  StoreDomain,
   StorefrontSummary,
   StoredTemplate,
   StoredTemplateInput,
@@ -118,6 +119,18 @@ export const merchantApi = {
   },
 
   /** How shoppers sign in to the store: emailed code, password, or either. */
+  async getDomain(storefrontId: number) {
+    return (await apiClient.get<Envelope<StoreDomain>>(`/storefronts/${storefrontId}/domain`)).data.data;
+  },
+
+  async connectDomain(storefrontId: number, domain: string) {
+    return (await apiClient.post<Envelope<StoreDomain>>(`/storefronts/${storefrontId}/domain`, { domain })).data.data;
+  },
+
+  async disconnectDomain(storefrontId: number) {
+    return (await apiClient.delete<Envelope<StoreDomain>>(`/storefronts/${storefrontId}/domain`)).data.data;
+  },
+
   async saveSignInMethod(storefrontId: number, signIn: SignInMethod) {
     return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, { sign_in: signIn })).data.data;
   },
@@ -225,12 +238,12 @@ export const merchantApi = {
   },
 
   /** Drops the live store's cached pages and catalog so changes show on the next visit. */
-  async refreshLiveStore(storefrontId: number, token: string | null | undefined) {
+  async refreshLiveStore(storefrontId: number, token: string | null | undefined, domains: string[] = []) {
     if (!token) return;
     await fetch("/api/storefront-v2/revalidate", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ storefrontId }),
+      body: JSON.stringify({ storefrontId, domains }),
     }).catch(() => undefined);
   },
 

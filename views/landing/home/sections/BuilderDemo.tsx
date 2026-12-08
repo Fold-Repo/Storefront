@@ -763,7 +763,7 @@ export const BuilderDemo = ({ ref }: { ref?: Ref<BuilderDemoHandle> }) => {
                         </motion.div>
                         <p className="mt-3 text-lg font-bold text-slate-900">Your store is live!</p>
                         <p className="mt-1 text-sm text-slate-600">
-                          In the real builder it would now be at <span className="font-medium text-slate-900">adeandco.dfoldlab.co.uk</span>, with
+                          In the real builder it would now be at <span className="font-medium text-slate-900">adeandco.storefonte.com</span>, with
                           checkout switched on.
                         </p>
                         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">

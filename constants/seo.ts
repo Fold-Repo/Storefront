@@ -1,4 +1,4 @@
-export const SITE_URL = 'https://dfoldlab.co.uk';
+export const SITE_URL = 'https://storefonte.com';
 
 export const SEO_TITLE = 'StoreFront — Build Your Dream Online Store';
 

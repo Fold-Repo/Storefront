@@ -30,7 +30,7 @@ COPY . .
 
 # Set build-time environment variables with defaults
 ARG NEXT_PUBLIC_API_URL=""
-ARG NEXT_PUBLIC_MAIN_DOMAIN="dfoldlab.co.uk"
+ARG NEXT_PUBLIC_MAIN_DOMAIN="storefonte.com"
 ARG NEXT_PUBLIC_FIREBASE_API_KEY=""
 ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="storefront-64d56.firebaseapp.com"
 ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID="storefront-64d56"

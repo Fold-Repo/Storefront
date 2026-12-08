@@ -250,7 +250,7 @@ export async function setupStorefrontSubdomain(
       });
       return {
         success: true,
-        domain: `${subdomain}.${process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'dfoldlab.co.uk'}`,
+        domain: `${subdomain}.${process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'storefonte.com'}`,
         recordId: updated.id,
       };
     }
@@ -264,7 +264,7 @@ export async function setupStorefrontSubdomain(
 
     const mainDomain = (process.env.NEXT_PUBLIC_MAIN_DOMAIN && process.env.NEXT_PUBLIC_MAIN_DOMAIN !== 'localhost')
       ? process.env.NEXT_PUBLIC_MAIN_DOMAIN
-      : 'dfoldlab.co.uk';
+      : 'storefonte.com';
 
     return {
       success: true,

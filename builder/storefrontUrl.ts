@@ -6,6 +6,6 @@ export function storefrontUrl(storefront: Pick<StorefrontSummary, "handle" | "cu
   if (typeof window !== "undefined" && window.location.hostname === "localhost") {
     return `http://${storefront.handle}.localhost:${window.location.port || 3000}${path}`;
   }
-  const domain = process.env.NEXT_PUBLIC_STOREFRONT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || "dfoldlab.co.uk";
+  const domain = process.env.NEXT_PUBLIC_STOREFRONT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || "storefonte.com";
   return `https://${storefront.handle}.${domain}${path}`;
 }

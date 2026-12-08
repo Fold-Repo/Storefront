@@ -11,10 +11,10 @@ import "./admin.css";
 import { DashboardChrome } from "@/components/dashboard/DashboardChrome";
 import { Badge, PageHeader, RouteTabs, btnClass, inputClass } from "@/components/dashboard/ui";
 
-type Tab = "templates" | "products" | "categories" | "orders" | "messages" | "checkout";
+type Tab = "templates" | "products" | "categories" | "orders" | "messages" | "checkout" | "domain";
 
 /**
- * Frame for a storefront's merchant pages (design, products, categories, orders, messages, checkout settings):
+ * Frame for a storefront's merchant pages (design, products, categories, orders, messages, checkout settings, domain):
  * the admin sidebar and top bar from the Stitch design, sign-in check, the store header and section tabs.
  */
 export function AdminShell({
@@ -57,6 +57,7 @@ export function AdminShell({
     { href: `${base}/orders`, label: "Orders" },
     { href: `${base}/messages`, label: "Messages" },
     { href: `${base}/checkout`, label: "Checkout" },
+    { href: `${base}/domain`, label: "Domain" },
   ];
 
   return (

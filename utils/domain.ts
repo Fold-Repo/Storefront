@@ -7,7 +7,7 @@
  * Priority:
  * 1. NEXT_PUBLIC_MAIN_DOMAIN env var (if not localhost)
  * 2. Browser host URL (extract parent domain)
- * 3. Fallback to 'dfoldlab.co.uk'
+ * 3. Fallback to 'storefonte.com'
  */
 export function getMainDomain(): string {
   // First check environment variable
@@ -23,11 +23,11 @@ export function getMainDomain(): string {
 
     // If it's localhost, return fallback
     if (host === 'localhost' || host === '127.0.0.1') {
-      return 'dfoldlab.co.uk';
+      return 'storefonte.com';
     }
 
     // Extract parent domain from subdomain
-    // e.g., "bukaxp.dfoldlab.co.uk" -> "dfoldlab.co.uk"
+    // e.g., "bukaxp.storefonte.com" -> "storefonte.com"
     const parts = host.split('.');
     if (parts.length >= 2) {
       // Return last 2 parts for .co.uk, .com, etc.
@@ -42,7 +42,7 @@ export function getMainDomain(): string {
   }
 
   // Server-side fallback
-  return 'dfoldlab.co.uk';
+  return 'storefonte.com';
 }
 
 /**
@@ -54,7 +54,7 @@ export function getSubdomainUrl(subdomain: string): string {
 }
 
 /**
- * Get the subdomain with domain suffix (e.g., "mysite.dfoldlab.co.uk")
+ * Get the subdomain with domain suffix (e.g., "mysite.storefonte.com")
  */
 export function getSubdomainWithDomain(subdomain: string): string {
   const mainDomain = getMainDomain();
@@ -63,7 +63,7 @@ export function getSubdomainWithDomain(subdomain: string): string {
 
 /**
  * Extract subdomain from current host
- * e.g., "bukaxp.dfoldlab.co.uk" -> "bukaxp"
+ * e.g., "bukaxp.storefonte.com" -> "bukaxp"
  */
 export function getCurrentSubdomain(): string | null {
   if (typeof window === 'undefined') return null;

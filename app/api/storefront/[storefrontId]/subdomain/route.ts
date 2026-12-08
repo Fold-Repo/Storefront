@@ -49,7 +49,7 @@ export async function GET(
       subdomain,
       exists,
       domain: exists
-        ? `${subdomain}.${(process.env.NEXT_PUBLIC_MAIN_DOMAIN && process.env.NEXT_PUBLIC_MAIN_DOMAIN !== 'localhost') ? process.env.NEXT_PUBLIC_MAIN_DOMAIN : 'dfoldlab.co.uk'}`
+        ? `${subdomain}.${(process.env.NEXT_PUBLIC_MAIN_DOMAIN && process.env.NEXT_PUBLIC_MAIN_DOMAIN !== 'localhost') ? process.env.NEXT_PUBLIC_MAIN_DOMAIN : 'storefonte.com'}`
         : null,
       record: record
         ? {
@@ -123,7 +123,7 @@ export async function POST(
       const { addCustomDomainToNetlify } = await import('@/services/netlify');
       const mainDomain = (process.env.NEXT_PUBLIC_MAIN_DOMAIN && process.env.NEXT_PUBLIC_MAIN_DOMAIN !== 'localhost')
         ? process.env.NEXT_PUBLIC_MAIN_DOMAIN
-        : 'dfoldlab.co.uk';
+        : 'storefonte.com';
       const fullDomain = `${subdomain}.${mainDomain}`;
       await addCustomDomainToNetlify(fullDomain);
     } catch (error: any) {
