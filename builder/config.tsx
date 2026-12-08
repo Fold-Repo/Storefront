@@ -26,6 +26,7 @@ import { LinkFieldInput } from "./fields/LinkField";
 import { ProductPickerInput, type PickedProduct } from "./fields/ProductPickerField";
 import { ThemePresetInput } from "./fields/ThemePresetField";
 import { FONTS, RADII } from "./theme";
+import { withKind } from "./fieldKinds";
 import type { BuilderMetadata, CatalogCategory, CatalogProductDetail, RootProps, ThemePresetId, ThemeSettings } from "./types";
 
 type Components = {
@@ -45,38 +46,52 @@ type Components = {
 
 /* Custom fields. Their editors are client components; the config only references them. */
 
-const imageField = (label: string): CustomField<string | undefined> => ({
-  type: "custom",
-  label,
-  render: ({ value, onChange, readOnly }) => <ImageFieldInput label={label} value={value} onChange={onChange} readOnly={readOnly} />,
-});
+const imageField = (label: string): CustomField<string | undefined> =>
+  withKind(
+    {
+      type: "custom",
+      label,
+      render: ({ value, onChange, readOnly }) => <ImageFieldInput label={label} value={value} onChange={onChange} readOnly={readOnly} />,
+    },
+    "image",
+  );
 
-const linkField = (label: string): CustomField<string> => ({
-  type: "custom",
-  label,
-  render: ({ value, onChange, readOnly }) => <LinkFieldInput label={label} value={value} onChange={onChange} readOnly={readOnly} />,
-});
+const linkField = (label: string): CustomField<string> =>
+  withKind(
+    {
+      type: "custom",
+      label,
+      render: ({ value, onChange, readOnly }) => <LinkFieldInput label={label} value={value} onChange={onChange} readOnly={readOnly} />,
+    },
+    "link",
+  );
 
-const productPickerField: CustomField<PickedProduct[] | undefined> = {
-  type: "custom",
-  label: "Picked products",
-  render: ({ value, onChange, readOnly }) => (
-    <ProductPickerInput label="Picked products" value={value} onChange={onChange} readOnly={readOnly} />
-  ),
-};
+const productPickerField: CustomField<PickedProduct[] | undefined> = withKind(
+  {
+    type: "custom",
+    label: "Picked products",
+    render: ({ value, onChange, readOnly }) => (
+      <ProductPickerInput label="Picked products" value={value} onChange={onChange} readOnly={readOnly} />
+    ),
+  },
+  "products",
+);
 
-const themePresetField: CustomField<ThemePresetId> = {
-  type: "custom",
-  label: "Preset",
-  render: ({ value, onChange, readOnly }) => <ThemePresetInput value={value} onChange={onChange} readOnly={readOnly} />,
-};
+const themePresetField: CustomField<ThemePresetId> = withKind(
+  {
+    type: "custom",
+    label: "Preset",
+    render: ({ value, onChange, readOnly }) => <ThemePresetInput value={value} onChange={onChange} readOnly={readOnly} />,
+  },
+  "themePreset",
+);
 
 /** Puck passes metadata to resolveData; the storefront handle lives there. */
 const storefrontKeyOf = (metadata: unknown) => (metadata as Partial<BuilderMetadata> | undefined)?.storefrontKey;
 
 const radio = <T extends string | number>(pairs: [string, T][]) => pairs.map(([label, value]) => ({ label, value }));
 
-const colorField: CustomField<string | undefined> = {
+const colorField: CustomField<string | undefined> = withKind<CustomField<string | undefined>>({
   type: "custom",
   label: "Primary colour (optional)",
   render: ({ value, onChange, name, field }) => (
@@ -100,7 +115,7 @@ const colorField: CustomField<string | undefined> = {
     </div>
     </div>
   ),
-};
+}, "color");
 
 const options = <T extends string>(record: Record<T, { label: string }>) =>
   (Object.keys(record) as T[]).map(value => ({ label: record[value].label, value }));

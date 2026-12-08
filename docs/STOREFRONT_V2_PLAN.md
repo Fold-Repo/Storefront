@@ -273,3 +273,14 @@ Billing configuration (backend, admin‑editable — no code change):
 - Multi‑store stock: which store/location fulfils online orders? (default store setting per storefront.)
 - Currency per business (UK vs NG) drives payment provider choice (Stripe vs Opay).
 - Existing live Firebase sites: migrate vs keep legacy renderer during transition (recommend keep behind host flag until migrated).
+
+#### Phase 4 status (2026-12-08)
+Built on branch `feat/storefront-v2-phase0`, committed locally only (not pushed).
+
+Slice 1 done (template gallery, frontend only, no backend changes):
+- [x] Registry validator `builder/registry.ts`: `sanitizePage` / `sanitizeTheme` check a page against the Puck config the editor uses (`builder/config.tsx`). Unknown sections and props are dropped, wrong types and values outside a field's options fall back to the section default, text is capped, numbers clamped, lists cut to their max, images must be https (or site-relative) and links safe, ids made unique, at most 40 sections. Custom fields are tagged with the kind of value they edit (`builder/fieldKinds.ts`) so the validator knows how to check them; a test fails if a new custom field has no kind.
+- [x] Seven store templates (`builder/templates/library.ts`): Atelier and Street (fashion), Fresh Market (food), Circuit (electronics), Glow (beauty), Nest (home), Essentials (any store). Each has a theme, Home, About and Help & FAQ pages, and header/footer menus. Templates are data; copy avoids prices and currencies so it fits any store.
+- [x] Data mapping (`builder/templates/apply.ts`): tokens fill the store name, the merchant's categories (slug, name, link, image) and newest product images. Each template declares category slots (e.g. Women / Men / Accessories); categories are suggested by name, then by product count, and the merchant can change them. A slot with no category shows all products and its menu link is dropped.
+- [x] Builder **Templates** tab (`/builder/:id/templates`): niche filter, live thumbnails rendered with the real section components and the merchant's own products, a preview per page, category mapping, and a choice of pages, theme and menus. Applying saves drafts and the theme draft only; nothing changes for shoppers until each page is published. Menus have no draft, so they are only replaced when the merchant ticks it (off by default when the store already has menus).
+- [x] Tests: `npm test` in storeFront (node:test, TypeScript via the jiti that ships with the Tailwind toolchain; Node 20+). Covers the validator and every template with and without merchant data.
+- Not done: templates live in code, not in a `storefront_templates` table, so adding one needs a deploy; applying is several requests (theme, each page, menus), not one transaction, so a failure part-way leaves some pages applied (all drafts, so nothing goes live).

@@ -6,7 +6,7 @@ import { apiErrorMessage, merchantApi } from "../merchantApi";
 import type { StorefrontSummary } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
 
-type Tab = "products" | "categories" | "orders" | "checkout";
+type Tab = "templates" | "products" | "categories" | "orders" | "checkout";
 
 /**
  * Frame for a storefront's merchant pages (products, categories, orders, checkout settings): sign-in
@@ -46,6 +46,7 @@ export function AdminShell({
 
   const tabs: { id: Tab | "editor"; label: string; href: string }[] = [
     { id: "editor", label: "Pages", href: `/builder/${storefrontId}?path=/` },
+    { id: "templates", label: "Templates", href: `/builder/${storefrontId}/templates` },
     { id: "products", label: "Products", href: `/builder/${storefrontId}/products` },
     { id: "categories", label: "Categories", href: `/builder/${storefrontId}/categories` },
     { id: "orders", label: "Orders", href: `/builder/${storefrontId}/orders` },
