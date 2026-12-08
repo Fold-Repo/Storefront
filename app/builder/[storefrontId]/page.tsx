@@ -79,13 +79,18 @@ function BuilderEditor() {
     const key = `${storefrontId}:${path}`;
     if (loadedKey.current === key) return;
     loadedKey.current = key;
-    // No cancellation: the guard above means this load is the only one for the key.
+    // Switching pages (?path=) remounts the editor: Puck reads `data` only on mount, and
+    // nothing from the previous page may be saved under the new path while this loads.
+    latest.current = null;
+    setDirty(false);
+    setState({ status: "loading" });
     (async () => {
       try {
         const storefronts = await merchantApi.listStorefronts();
         const storefront = storefronts.find(s => s.id === storefrontId);
         if (!storefront) throw new Error("Storefront not found for your business");
         const page = await merchantApi.getPage(storefront.id, path);
+        if (loadedKey.current !== key) return; // the merchant already switched to another page
         const base = (page?.draft ?? (path === "/" ? STARTER_HOME : { root: { props: {} }, content: [] })) as PageDocument;
         // The theme belongs to the store: show the store's draft theme in this page's root fields.
         const storeTheme = storefront.themeDraft ?? storefront.theme ?? base.root?.props?.theme ?? { preset: "classic" as const };
@@ -94,6 +99,7 @@ function BuilderEditor() {
         savedFingerprint.current = page ? fingerprint(document) : "";
         setState({ status: "ready", storefront, page, document });
       } catch (error) {
+        if (loadedKey.current !== key) return;
         loadedKey.current = null; // allow a retry
         setState({ status: "error", message: apiErrorMessage(error, "Could not load the builder") });
       }
@@ -249,7 +255,7 @@ function BuilderEditor() {
     <div className={`stitch-puck h-screen ${dashboardSans.variable} ${dashboardMono.variable}`}>
       <BuilderEditorProvider value={{ storefrontId: storefront.id, storefrontKey: storefront.handle }}>
       <Puck
-        key={editorKey}
+        key={`${path}:${editorKey}`}
         config={builderConfig}
         data={document}
         metadata={metadata}
