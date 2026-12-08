@@ -100,8 +100,23 @@ export interface Crumb {
 /** Path prefixes that are only folders, not pages. */
 const NON_PAGES = new Set(["/dashboard/settings"]);
 
+/** Store builder admin tabs (/builder/:storefrontId/:tab). */
+const BUILDER_TABS: Record<string, string> = {
+    templates: "Design",
+    products: "Products",
+    categories: "Categories",
+    orders: "Orders",
+    messages: "Messages",
+    checkout: "Checkout",
+};
+
 export const getBreadcrumbs = (pathname: string): Crumb[] => {
     const parts = pathname.split("/").filter(Boolean);
+    if (parts[0] === "builder") {
+        const crumbs: Crumb[] = [{ href: "/builder", label: "Store builder" }];
+        if (parts[2] && BUILDER_TABS[parts[2]]) crumbs.push({ label: BUILDER_TABS[parts[2]] });
+        return crumbs;
+    }
     if (parts[0] !== "dashboard") return [];
     const crumbs: Crumb[] = [{ href: "/dashboard", label: "Home" }];
     let href = "/dashboard";

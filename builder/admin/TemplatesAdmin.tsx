@@ -14,7 +14,7 @@ import { templateFromStore } from "../templates/fromStore";
 import { TemplatePreview } from "../templates/TemplatePreview";
 import { NICHES, type CategoryMapping, type NicheId, type StoreTemplate, type TemplateContext } from "../templates/types";
 import { toCatalogProduct } from "../templates/preview";
-import { button, fieldInput, primaryButton } from "./AdminShell";
+import { button, card, fieldInput, primaryButton } from "./AdminShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { AI_PAGES, STYLES, type StoreBrief, type StyleId } from "../ai/generator";
 import { LegacySitePanel, type LegacyConversionResult } from "./LegacySitePanel";
@@ -142,7 +142,7 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
             type="button"
             aria-pressed={niche === n.id}
             onClick={() => setNiche(n.id)}
-            className={`rounded-full border px-3 py-1 text-sm ${niche === n.id ? "border-gray-900 bg-gray-900 text-white" : "bg-white hover:bg-gray-100"}`}
+            className={`rounded-full border px-3 py-1 text-sm ${niche === n.id ? "border-blue-200 bg-blue-50 font-medium text-blue-700" : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"}`}
           >
             {n.label}
           </button>
@@ -389,7 +389,7 @@ function ApplyTemplateDialog({
                 type="button"
                 aria-pressed={previewPage.path === p.path}
                 onClick={() => setPreviewPath(p.path)}
-                className={`rounded-full border px-2.5 py-0.5 text-xs ${previewPage.path === p.path ? "border-gray-900 bg-gray-900 text-white" : "hover:bg-gray-100"}`}
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${previewPage.path === p.path ? "border-blue-200 bg-blue-50 font-medium text-blue-700" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"}`}
               >
                 {pageLabel(p.path)}
               </button>
@@ -594,7 +594,7 @@ function AiDesignForm({
   const sitePrice = credits?.prices.find(p => p.action === "site")?.credits ?? null;
   const costLabel = credits?.firstSiteFree ? " · free" : sitePrice !== null ? ` · ${sitePrice} credits` : "";
   return (
-    <section ref={sectionRef} className="rounded-lg border bg-white p-5" aria-labelledby="ai-design-heading">
+    <section ref={sectionRef} className={card} aria-labelledby="ai-design-heading">
       <h2 id="ai-design-heading" className="text-lg font-semibold">
         Design with AI
       </h2>

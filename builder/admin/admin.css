@@ -1,0 +1,12 @@
+/*
+ * Builder admin pages: plain `border` classes get the Stitch hairline colour
+ * (Tailwind v4 otherwise uses currentColor). In the base layer, so any
+ * explicit border colour utility still wins.
+ */
+@layer base {
+  .builder-admin *,
+  .builder-admin ::before,
+  .builder-admin ::after {
+    border-color: #e4e4e7;
+  }
+}

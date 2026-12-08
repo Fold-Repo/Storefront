@@ -147,7 +147,7 @@ export function MenuEditorDialog({
             role="tab"
             aria-selected={tab === m.key}
             onClick={() => setTab(m.key)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === m.key ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === m.key ? "bg-blue-600 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}
           >
             {m.label} ({navigation[m.key].length})
           </button>

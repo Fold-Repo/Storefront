@@ -5,12 +5,15 @@ import { Puck } from "@puckeditor/core";
 // no-external: avoids Puck's CDN font, which the app CSP blocks.
 import "@puckeditor/core/no-external.css";
 import Link from "next/link";
+import { dashboardMono, dashboardSans } from "@/components/dashboard/fonts";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { STARTER_HOME, builderConfig, pageForStorage, themeOf, withTheme } from "@/builder/config";
 import { BuilderEditorProvider } from "@/builder/editorContext";
 import { HistoryDialog } from "@/builder/editor/HistoryDialog";
 import { MenuEditorDialog } from "@/builder/editor/MenuEditorDialog";
+import { EDITOR_VIEWPORTS, EditorTopBar, type EditorStatus } from "@/builder/editor/EditorTopBar";
+import "@/builder/editor/stitch-puck.css";
 import { apiErrorMessage, merchantApi } from "@/builder/merchantApi";
 import { EMPTY_NAVIGATION, type BuilderMetadata, type BuilderPageRecord, type PageDocument, type StorefrontSummary } from "@/builder/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,6 +60,12 @@ function BuilderEditor() {
   // Puck reads `data` only on mount; bumping this remounts the editor (e.g. after a restore).
   const [editorKey, setEditorKey] = useState(0);
   const [dirty, setDirty] = useState(false);
+  // Every page of the store, for the page switcher.
+  const [pages, setPages] = useState<BuilderPageRecord[] | null>(null);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    merchantApi.listPages(storefrontId).then(setPages, () => setPages([]));
+  }, [isAuthenticated, storefrontId, path]);
   const latest = useRef<PageDocument | null>(null);
   // Fingerprint of the last saved document (without resolved catalog data).
   const savedFingerprint = useRef<string>("");
@@ -228,16 +237,16 @@ function BuilderEditor() {
   };
   const themePending =
     Boolean(storefront.themeDraft) && JSON.stringify(storefront.themeDraft) !== JSON.stringify(storefront.theme);
-  const status = dirty
-    ? "Unsaved changes"
+  const status: EditorStatus = dirty
+    ? { tone: "unsaved", label: "Unsaved changes" }
     : page?.hasUnpublishedChanges || themePending
-      ? "Draft not published"
+      ? { tone: "draft", label: "Draft not published" }
       : page?.version
-        ? `Published v${page.version}`
-        : "Not published";
+        ? { tone: "live", label: `Live · v${page.version}` }
+        : { tone: "new", label: "Not published" };
 
   return (
-    <div className="h-screen">
+    <div className={`stitch-puck h-screen ${dashboardSans.variable} ${dashboardMono.variable}`}>
       <BuilderEditorProvider value={{ storefrontId: storefront.id, storefrontKey: storefront.handle }}>
       <Puck
         key={editorKey}
@@ -250,55 +259,24 @@ function BuilderEditor() {
           // Puck also fires onChange when resolveData loads products; only real edits count.
           setDirty(fingerprint(latest.current) !== savedFingerprint.current);
         }}
+        viewports={EDITOR_VIEWPORTS}
         overrides={{
-          headerActions: () => (
-            <div className="flex items-center gap-2">
-              <span role="status" aria-live="polite" className={`mr-2 text-xs ${flash ? "font-semibold text-green-700" : "text-gray-500"}`}>
-                {flash ?? status}
-              </span>
-              <Link href="/builder" className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
-                Exit
-              </Link>
-              <a
-                href={storefrontUrl(storefront, path)}
-                target="_blank"
-                rel="noreferrer"
-                className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50"
-              >
-                View live
-              </a>
-              <button type="button" onClick={() => setDialog("menus")} className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
-                Menus
-              </button>
-              <button type="button" onClick={() => setDialog("history")} className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50">
-                History
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={preview}
-                title="Open your saved draft in a new tab (unsaved changes are saved first)"
-                className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
-              >
-                {busy === "previewing" ? "Opening…" : "Preview"}
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => save(false)}
-                className="whitespace-nowrap rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
-              >
-                {busy === "saving" ? "Saving…" : "Save draft"}
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => save(true)}
-                className="whitespace-nowrap rounded bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {busy === "publishing" ? "Publishing…" : "Publish"}
-              </button>
-            </div>
+          header: () => (
+            <EditorTopBar
+              storefront={storefront}
+              path={path}
+              pages={pages}
+              status={status}
+              flash={flash}
+              busy={busy}
+              dirty={dirty}
+              liveUrl={storefrontUrl(storefront, path)}
+              onPreview={preview}
+              onSave={() => void save(false)}
+              onPublish={() => void save(true)}
+              onHistory={() => setDialog("history")}
+              onMenus={() => setDialog("menus")}
+            />
           ),
         }}
       />

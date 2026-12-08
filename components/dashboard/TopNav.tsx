@@ -22,7 +22,7 @@ export const TopNav: React.FC<TopNavProps> = ({ onMenuClick }) => {
     const pathname = usePathname() || "";
     // "Store name > Orders": the store replaces the Home crumb.
     const crumbs = getBreadcrumbs(pathname);
-    if (crumbs.length && active?.companyName) {
+    if (crumbs.length && active?.companyName && pathname.startsWith("/dashboard")) {
         crumbs[0] = { ...crumbs[0], label: active.companyName };
         if (crumbs.length === 1) crumbs.push({ label: "Home" });
     }
