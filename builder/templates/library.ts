@@ -1,7 +1,8 @@
 /**
  * Built-in store templates, one or more per niche. Each is plain data checked
  * against the component registry in templates.test.ts. Copy avoids prices and
- * currencies so a template reads right in any store.
+ * currencies so a template reads right in any store. Reviews are placeholders
+ * the merchant replaces: a template never ships made-up customer reviews.
  */
 
 import type { MenuItem, Navigation } from "../types";
@@ -10,7 +11,7 @@ import type { CategorySlot, StoreTemplate, TemplatePage, TemplateSection } from 
 const s = (type: string, props: Record<string, unknown>): TemplateSection => ({ type, props });
 
 /** Header: shop, up to three category slots, about; footer: help and company columns. */
-function menus(slots: CategorySlot[], extraHelp: MenuItem[] = []): Navigation {
+export function menus(slots: CategorySlot[], extraHelp: MenuItem[] = []): Navigation {
   return {
     header: [
       { label: "Shop all", href: "/products" },
@@ -144,7 +145,7 @@ const atelier: StoreTemplate = {
         s("Testimonials", {
           title: "Loved by our customers",
           style: "quote",
-          items: [{ quote: "Beautiful quality and it arrived quickly. Already planning my next order.", name: "A happy customer", detail: "Verified buyer" }],
+          items: [{ quote: "Replace this with a real review from one of your customers.", name: "Customer name", detail: "City or product" }],
         }),
       ],
     },
@@ -272,8 +273,8 @@ const freshMarket: StoreTemplate = {
           title: "What our customers say",
           style: "cards",
           items: [
-            { quote: "Always fresh and always on time. Our go-to every week.", name: "Regular customer", detail: "Local" },
-            { quote: "Ordering online is so easy, and the food is just as good as in person.", name: "Happy customer", detail: "Verified order" },
+            { quote: "Replace this with a real review from one of your customers.", name: "Customer name", detail: "City or product" },
+            { quote: "Add a second real review here, or remove this one.", name: "Customer name", detail: "City or product" },
           ],
         }),
       ],
@@ -418,8 +419,8 @@ const glow: StoreTemplate = {
           title: "Real reviews",
           style: "cards",
           items: [
-            { quote: "My skin has never felt better. I'm hooked.", name: "A happy customer", detail: "Verified buyer" },
-            { quote: "Beautifully packed and arrived fast. Lovely gift.", name: "Gift buyer", detail: "Verified buyer" },
+            { quote: "Replace this with a real review from one of your customers.", name: "Customer name", detail: "City or product" },
+            { quote: "Add a second real review here, or remove this one.", name: "Customer name", detail: "City or product" },
           ],
         }),
         s("Features", {

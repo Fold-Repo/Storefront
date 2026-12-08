@@ -37,6 +37,18 @@ describe("template library", () => {
     }
   });
 
+  test("reviews are placeholders, never made-up customer quotes", () => {
+    for (const template of TEMPLATES) {
+      for (const page of template.pages) {
+        for (const section of page.content.filter(c => c.type === "Testimonials")) {
+          for (const item of section.props.items as { quote: string; name: string }[]) {
+            assert.equal(item.name, "Customer name", `${template.id}: review "${item.quote}" looks real`);
+          }
+        }
+      }
+    }
+  });
+
   test("menus stay within the backend's limits and only link to safe paths", () => {
     for (const template of TEMPLATES) {
       const { navigation } = buildTemplate(template, FASHION);

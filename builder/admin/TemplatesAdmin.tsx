@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "../editor/Dialog";
 import { apiErrorMessage, merchantApi } from "../merchantApi";
 import { THEME_PRESETS } from "../theme";
@@ -14,6 +14,7 @@ import { NICHES, type CategoryMapping, type NicheId, type StoreTemplate, type Te
 import { toCatalogProduct } from "../templates/preview";
 import { button, fieldInput, primaryButton } from "./AdminShell";
 import { useAuth } from "@/contexts/AuthContext";
+import { AI_PAGES, STYLES, type StoreBrief, type StyleId } from "../ai/generator";
 
 interface StoreData {
   categories: AdminCategory[];
@@ -30,6 +31,8 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
   const [error, setError] = useState<string | null>(null);
   const [niche, setNiche] = useState<NicheId | "all">("all");
   const [selected, setSelected] = useState<StoreTemplate | null>(null);
+  const [aiDesign, setAiDesign] = useState<{ built: BuiltTemplate; key: number } | null>(null);
+  const [regenerate, setRegenerate] = useState(0);
 
   useEffect(() => {
     Promise.all([
@@ -68,6 +71,13 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
         </p>
       </div>
 
+      <AiDesignForm
+        storefront={storefront}
+        regenerate={regenerate}
+        onDesigned={built => setAiDesign({ built, key: Date.now() })}
+      />
+
+      <h2 className="text-lg font-semibold">Or start from a template</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by type of store">
         {[{ id: "all" as const, label: "All" }, ...NICHES].map(n => (
           <button
@@ -120,6 +130,26 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
         })}
       </ul>
 
+      {aiDesign ? (
+        <ApplyTemplateDialog
+          key={aiDesign.key}
+          template={{ ...AI_TEMPLATE_STUB, theme: aiDesign.built.theme }}
+          prebuilt={aiDesign.built}
+          onRegenerate={() => {
+            setAiDesign(null);
+            setRegenerate(n => n + 1);
+          }}
+          storefront={storefront}
+          context={context}
+          data={data}
+          onClose={() => setAiDesign(null)}
+          onApplied={updated => {
+            if (updated) onStorefrontChange(updated);
+            merchantApi.listPages(storefront.id).then(list => setData(d => d && { ...d, pages: list }), () => undefined);
+          }}
+        />
+      ) : null}
+
       {selected ? (
         <ApplyTemplateDialog
           key={selected.id}
@@ -140,6 +170,8 @@ export function TemplatesAdmin({ storefront, onStorefrontChange }: { storefront:
 
 function ApplyTemplateDialog({
   template,
+  prebuilt,
+  onRegenerate,
   storefront,
   context,
   data,
@@ -147,6 +179,10 @@ function ApplyTemplateDialog({
   onApplied,
 }: {
   template: StoreTemplate;
+  /** An already built design (AI): shown as is, without category mapping. */
+  prebuilt?: BuiltTemplate;
+  /** AI designs: ask for another design. */
+  onRegenerate?: () => void;
   storefront: StorefrontSummary;
   context: TemplateContext;
   data: StoreData;
@@ -155,7 +191,7 @@ function ApplyTemplateDialog({
 }) {
   const { token } = useAuth();
   const [mapping, setMapping] = useState<CategoryMapping>(() => suggestMapping(template, context.categories));
-  const [paths, setPaths] = useState<string[]>(() => template.pages.map(p => p.path));
+  const [paths, setPaths] = useState<string[]>(() => (prebuilt?.pages ?? template.pages).map(p => p.path));
   const [useTheme, setUseTheme] = useState(true);
   const hasMenus = Boolean(storefront.navigation && (storefront.navigation.header.length || storefront.navigation.footer.length));
   const [useMenus, setUseMenus] = useState(!hasMenus);
@@ -164,7 +200,7 @@ function ApplyTemplateDialog({
     status: "idle",
   });
 
-  const built: BuiltTemplate = useMemo(() => buildTemplate(template, context, mapping), [template, context, mapping]);
+  const built: BuiltTemplate = useMemo(() => prebuilt ?? buildTemplate(template, context, mapping), [prebuilt, template, context, mapping]);
   const existing = new Map(data.pages.map(p => [p.path, p]));
   const previewPage = built.pages.find(p => p.path === previewPath) ?? built.pages[0];
   const busy = state.status === "saving";
@@ -222,7 +258,7 @@ function ApplyTemplateDialog({
       open
       wide
       onClose={busy ? () => undefined : onClose}
-      title={`Use the ${template.name} template`}
+      title={prebuilt ? template.name : `Use the ${template.name} template`}
       description={template.tagline}
       footer={
         <>
@@ -231,6 +267,11 @@ function ApplyTemplateDialog({
           <button type="button" className={button} onClick={onClose} disabled={busy}>
             Cancel
           </button>
+          {onRegenerate ? (
+            <button type="button" className={button} onClick={onRegenerate} disabled={busy}>
+              Try another design
+            </button>
+          ) : null}
           <button type="button" className={primaryButton} onClick={apply} disabled={busy || (!paths.length && !useTheme && !useMenus)}>
             {busy ? "Applying…" : "Apply as drafts"}
           </button>
@@ -267,7 +308,7 @@ function ApplyTemplateDialog({
           </div>
         </section>
 
-        {template.categorySlots.length ? (
+        {!prebuilt && template.categorySlots.length ? (
           <section>
             <h3 className="font-semibold">Your categories</h3>
             <p className="mb-3 text-gray-600">Choose which of your categories fills each part of the template.</p>
@@ -346,5 +387,147 @@ function ApplyTemplateDialog({
         </section>
       </div>
     </Dialog>
+  );
+}
+
+const AI_TEMPLATE_STUB: StoreTemplate = {
+  id: "ai",
+  name: "Your AI design",
+  niche: "general",
+  tagline: "Designed from your description, with your own products and categories. Check the wording before you publish.",
+  theme: { preset: "classic" },
+  categorySlots: [],
+  pages: [],
+  navigation: { header: [], footer: [] },
+};
+
+/** Brief for the AI designer; calls the generate route and hands the checked design to the apply dialog. */
+function AiDesignForm({
+  storefront,
+  regenerate,
+  onDesigned,
+}: {
+  storefront: StorefrontSummary;
+  /** Bumped by "Try another design": re-sends the last brief. */
+  regenerate: number;
+  onDesigned: (built: BuiltTemplate) => void;
+}) {
+  const { token } = useAuth();
+  const [brief, setBrief] = useState<StoreBrief>({ niche: "general", description: "", style: "modern", pages: [...AI_PAGES] });
+  const [useColor, setUseColor] = useState(false);
+  const [color, setColor] = useState("#2563eb");
+  const [state, setState] = useState<{ status: "idle" } | { status: "working" } | { status: "error"; message: string }>({ status: "idle" });
+  const handled = useRef(regenerate);
+
+  async function generate() {
+    setState({ status: "working" });
+    try {
+      const res = await fetch("/api/storefront-v2/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ storefrontId: storefront.id, brief: { ...brief, ...(useColor ? { primaryColor: color } : {}) } }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { data?: BuiltTemplate; error?: string };
+      if (!res.ok || !body.data) throw new Error(body.error || "Could not design your store");
+      setState({ status: "idle" });
+      onDesigned(body.data);
+    } catch (e) {
+      setState({ status: "error", message: e instanceof Error ? e.message : "Could not design your store" });
+    }
+  }
+
+  // "Try another design" from the preview: run the same brief again.
+  const generateRef = useRef(generate);
+  generateRef.current = generate;
+  useEffect(() => {
+    if (handled.current === regenerate) return;
+    handled.current = regenerate;
+    void generateRef.current();
+  }, [regenerate]);
+
+  const working = state.status === "working";
+  return (
+    <section className="rounded-lg border bg-white p-5" aria-labelledby="ai-design-heading">
+      <h2 id="ai-design-heading" className="text-lg font-semibold">
+        Design with AI
+      </h2>
+      <p className="mt-1 text-sm text-gray-600">
+        Describe your store and AI builds a theme and pages from our section library, using your products and categories. You can
+        preview it before anything is saved.
+      </p>
+      <form
+        className="mt-4 grid gap-4 text-sm md:grid-cols-2"
+        onSubmit={e => {
+          e.preventDefault();
+          void generate();
+        }}
+      >
+        <label className="block md:col-span-2">
+          <span className="mb-1 block text-gray-600">What do you sell, and who for?</span>
+          <textarea
+            className={fieldInput}
+            rows={3}
+            maxLength={1000}
+            required
+            minLength={10}
+            value={brief.description}
+            placeholder="e.g. Hand-poured soy candles and ceramic vases, made in our Leeds studio, for people who love calm, cosy homes."
+            onChange={e => setBrief(b => ({ ...b, description: e.target.value }))}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-gray-600">Type of store</span>
+          <select className={fieldInput} value={brief.niche} onChange={e => setBrief(b => ({ ...b, niche: e.target.value as NicheId }))}>
+            {NICHES.map(n => (
+              <option key={n.id} value={n.id}>
+                {n.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-gray-600">Style</span>
+          <select className={fieldInput} value={brief.style} onChange={e => setBrief(b => ({ ...b, style: e.target.value as StyleId }))}>
+            {(Object.keys(STYLES) as StyleId[]).map(id => (
+              <option key={id} value={id}>
+                {STYLES[id].split(":")[0]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset className="flex flex-wrap items-center gap-4">
+          <legend className="mb-1 text-gray-600">Pages</legend>
+          {AI_PAGES.map(path => (
+            <label key={path} className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={brief.pages.includes(path)}
+                onChange={e =>
+                  setBrief(b => ({ ...b, pages: e.target.checked ? AI_PAGES.filter(p => p === path || b.pages.includes(p)) : b.pages.filter(p => p !== path) }))
+                }
+              />
+              {pageLabel(path)}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={useColor} onChange={e => setUseColor(e.target.checked)} />
+            Use my brand colour
+          </label>
+          {useColor ? (
+            <input type="color" aria-label="Brand colour" value={color} onChange={e => setColor(e.target.value)} className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0" />
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+          <button type="submit" className={primaryButton} disabled={working || !brief.pages.length}>
+            {working ? "Designing…" : "Design my store"}
+          </button>
+          <span role="status" aria-live="polite" className={`text-sm ${state.status === "error" ? "text-red-700" : "text-gray-500"}`}>
+            {working ? "This usually takes under a minute." : state.status === "error" ? state.message : ""}
+          </span>
+        </div>
+      </form>
+    </section>
   );
 }
