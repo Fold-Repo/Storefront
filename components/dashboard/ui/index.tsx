@@ -4,8 +4,9 @@
  * Dashboard design system: small, shared building blocks so every merchant
  * page has the same header, cards, tabs, tables and empty states.
  *
- * Tokens: white cards on a zinc-50 canvas, 1px zinc-200 borders, rounded-xl,
- * one accent (blue-600), Inter at 500/600 weights.
+ * Tokens follow the Stitch design system (stitch_storefront/storefront_design_system.md):
+ * white cards on a #FAFAFA canvas, 1px #E4E4E7 borders, 12px cards, 8px controls,
+ * one accent (#2563EB), Inter, JetBrains Mono for ids and SKUs, pill status badges.
  */
 
 import React from "react";
@@ -27,11 +28,12 @@ export interface PageHeaderProps {
     actions?: React.ReactNode;
     /** Optional back link shown above the title. */
     back?: { href: string; label: string };
+    /** Replaces the default bottom margin (mb-6); pass "" inside a space-y stack. */
     className?: string;
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, actions, back, className }) => (
-    <div className={cx("mb-6", className)}>
+    <div className={className ?? "mb-6"}>
         {back && (
             <Link
                 href={back.href}
@@ -129,8 +131,10 @@ export const CardHeader: React.FC<{
     actions?: React.ReactNode;
     icon?: React.ElementType;
     className?: string;
-}> = ({ title, description, actions, icon: Icon, className }) => (
-    <div className={cx("flex items-start justify-between gap-4 border-b border-zinc-100 px-5 py-4", className)}>
+    /** Line under the header (default true). */
+    divider?: boolean;
+}> = ({ title, description, actions, icon: Icon, className, divider = true }) => (
+    <div className={cx("flex items-start justify-between gap-4 px-5 py-4", divider && "border-b border-zinc-100", className)}>
         <div className="flex min-w-0 items-start gap-3">
             {Icon && (
                 <div className="mt-0.5 rounded-lg bg-zinc-100 p-1.5 text-zinc-600">
@@ -161,32 +165,48 @@ export const StatCard: React.FC<{
     hint?: React.ReactNode;
     loading?: boolean;
     href?: string;
-}> = ({ label, value, icon: Icon, hint, loading, href }) => {
+    /** Small badge in the top-right corner (e.g. "Connected"). */
+    badge?: React.ReactNode;
+    /** Colour the value, e.g. amber for low stock or red for out of stock. */
+    tone?: "default" | "warning" | "danger" | "success";
+}> = ({ label, value, icon: Icon, hint, loading, href, badge, tone = "default" }) => {
+    const valueTone = { default: "text-zinc-900", warning: "text-[#B45309]", danger: "text-[#DC2626]", success: "text-[#15803D]" }[tone];
     const inner = (
-        <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-                <p className="text-sm font-medium text-zinc-500">{label}</p>
-                {loading ? (
-                    <div className="mt-2 h-7 w-20 animate-pulse rounded bg-zinc-100" />
-                ) : (
-                    <p className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900 tabular-nums">{value}</p>
-                )}
-                {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
+        <>
+            <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium text-zinc-600">{label}</p>
+                {badge ?? (Icon && <Icon className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden />)}
             </div>
-            {Icon && (
-                <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
-                    <Icon className="h-5 w-5" />
-                </div>
+            {loading ? (
+                <div className="mt-3 h-8 w-24 animate-pulse rounded bg-zinc-100" />
+            ) : (
+                <p className={cx("mt-2 break-words text-xl font-semibold tracking-tight tabular-nums sm:text-[28px] sm:leading-9", valueTone)}>{value}</p>
             )}
-        </div>
+            {hint && <div className="mt-1 text-[13px] leading-[18px] text-zinc-500">{hint}</div>}
+        </>
     );
-    const cls = "block rounded-xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]";
+    const cls = "block min-w-0 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5";
     return href ? (
-        <Link href={href} className={cx(cls, "transition-colors hover:border-zinc-300")}>
+        <Link href={href} className={cx(cls, "transition-colors duration-150 hover:border-zinc-300")}>
             {inner}
         </Link>
     ) : (
         <div className={cls}>{inner}</div>
+    );
+};
+
+/** "+12% vs last month" style trend line for stat cards. */
+export const Trend: React.FC<{ value?: number | null; suffix?: string }> = ({ value, suffix = "vs last month" }) => {
+    if (value === null || value === undefined || Number.isNaN(value)) return null;
+    const up = value >= 0;
+    return (
+        <span>
+            <span className={cx("font-medium tabular-nums", up ? "text-[#15803D]" : "text-[#DC2626]")}>
+                {up ? "+" : ""}
+                {value}%
+            </span>{" "}
+            {suffix}
+        </span>
     );
 };
 
@@ -201,10 +221,11 @@ export interface TabItem {
     prefix?: boolean;
 }
 
+/** Underlined route tabs. `className` replaces the default bottom margin (mb-6). */
 export const RouteTabs: React.FC<{ tabs: TabItem[]; className?: string }> = ({ tabs, className }) => {
     const pathname = usePathname();
     return (
-        <div className={cx("mb-6 border-b border-zinc-200", className)}>
+        <div className={cx("border-b border-zinc-200", className ?? "mb-6")}>
             <nav className="-mb-px flex gap-6 overflow-x-auto no-scrollbar" aria-label="Section">
                 {tabs.map((t) => {
                     const active = t.prefix ? pathname.startsWith(t.href) : pathname === t.href;
@@ -240,14 +261,14 @@ export function Segmented<T extends string>({
     className?: string;
 }) {
     return (
-        <div className={cx("inline-flex rounded-lg bg-zinc-100 p-0.5", className)}>
+        <div className={cx("inline-flex max-w-full overflow-x-auto rounded-lg bg-zinc-100 p-0.5 no-scrollbar", className)}>
             {options.map((o) => (
                 <button
                     key={o.value}
                     type="button"
                     onClick={() => onChange(o.value)}
                     className={cx(
-                        "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                        "whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-150",
                         value === o.value ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
                     )}
                 >
@@ -263,27 +284,34 @@ export function Segmented<T extends string>({
 /* ------------------------------------------------------------------ */
 
 export type BadgeTone = "neutral" | "blue" | "green" | "amber" | "red" | "purple";
+/** Stitch status containers: success #DCFCE7, warning #FEF3C7, error #FEE2E2, violet #EDE9FE. */
 const badgeTones: Record<BadgeTone, string> = {
-    neutral: "bg-zinc-100 text-zinc-700 ring-zinc-200",
-    blue: "bg-blue-50 text-blue-700 ring-blue-200",
-    green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-    amber: "bg-amber-50 text-amber-800 ring-amber-200",
-    red: "bg-red-50 text-red-700 ring-red-200",
-    purple: "bg-violet-50 text-violet-700 ring-violet-200",
+    neutral: "bg-zinc-100 text-zinc-700",
+    blue: "bg-[#EFF6FF] text-[#1D4ED8]",
+    green: "bg-[#DCFCE7] text-[#166534]",
+    amber: "bg-[#FEF3C7] text-[#92400E]",
+    red: "bg-[#FEE2E2] text-[#991B1B]",
+    purple: "bg-[#EDE9FE] text-[#5B21B6]",
 };
 
 export const Badge: React.FC<{ tone?: BadgeTone; children: React.ReactNode; dot?: boolean; className?: string }> = ({ tone = "neutral", children, dot, className }) => (
-    <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset", badgeTones[tone], className)}>
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", badgeTones[tone], className)}>
         {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />}
         {children}
     </span>
 );
 
 /** Map common order/payment/status strings to a badge tone. */
+/** "awaiting_payment" -> "Awaiting payment". */
+export const humanize = (v?: string | null) => {
+    const s = String(v || "").replace(/[_-]+/g, " ").trim().toLowerCase();
+    return s ? s[0].toUpperCase() + s.slice(1) : "";
+};
+
 export const statusTone = (status?: string | null): BadgeTone => {
     const s = String(status || "").toLowerCase();
     if (["paid", "completed", "complete", "delivered", "active", "connected", "sent", "success", "fulfilled", "verified"].includes(s)) return "green";
-    if (["pending", "processing", "scheduled", "queued", "unpaid", "partial", "draft", "running", "in_progress"].includes(s)) return "amber";
+    if (["pending", "processing", "scheduled", "queued", "unpaid", "partial", "draft", "running", "in_progress", "awaiting_payment", "due", "ordered"].includes(s)) return "amber";
     if (["cancelled", "canceled", "failed", "refunded", "error", "inactive", "disconnected", "void", "rejected"].includes(s)) return "red";
     if (["shipped", "open", "new"].includes(s)) return "blue";
     return "neutral";
@@ -348,7 +376,7 @@ export const Table: React.FC<{ children: React.ReactNode; className?: string }> 
 
 export const THead: React.FC<{ columns: (string | { label: string; align?: "left" | "right" | "center"; className?: string })[] }> = ({ columns }) => (
     <thead>
-        <tr className="border-b border-zinc-200 bg-zinc-50/60">
+        <tr className="border-b border-zinc-200 bg-zinc-50">
             {columns.map((c, i) => {
                 const col = typeof c === "string" ? { label: c } : c;
                 return (
@@ -356,7 +384,7 @@ export const THead: React.FC<{ columns: (string | { label: string; align?: "left
                         key={i}
                         scope="col"
                         className={cx(
-                            "px-4 py-2.5 text-xs font-medium text-zinc-500 whitespace-nowrap",
+                            "px-4 py-3 text-xs font-medium text-zinc-500 whitespace-nowrap",
                             col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left",
                             col.className
                         )}
@@ -459,12 +487,52 @@ export const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void
     </button>
 );
 
+/** Order references and SKUs use JetBrains Mono (Stitch "mono-sm"). */
+export const Mono: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
+    <span className={cx("font-mono text-xs font-medium text-zinc-700", className)}>{children}</span>
+);
+
+/** A titled section with an optional link, used above tables on overview pages. */
+export const SectionTitle: React.FC<{ title: React.ReactNode; action?: React.ReactNode; className?: string }> = ({ title, action, className }) => (
+    <div className={cx("mb-3 flex items-center justify-between gap-3", className)}>
+        <h2 className="text-base font-semibold tracking-tight text-zinc-900">{title}</h2>
+        {action}
+    </div>
+);
+
 /* ------------------------------------------------------------------ */
 /* Formatters                                                          */
 /* ------------------------------------------------------------------ */
 
 const ngn = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" });
 export const formatMoney = (v: unknown) => ngn.format(Number(v) || 0);
+
+/** "Today, 14:22", "Yesterday, 17:40" or "3 Dec, 09:10". */
+export const formatRelativeDay = (v: unknown) => {
+    if (!v) return "—";
+    const d = new Date(v as string);
+    if (Number.isNaN(d.getTime())) return "—";
+    const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+    const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((start(new Date()) - start(d)) / 86400000);
+    if (days === 0) return `Today, ${time}`;
+    if (days === 1) return `Yesterday, ${time}`;
+    return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${time}`;
+};
+
+/** "4m ago", "2h ago", "3d ago". */
+export const timeAgo = (v: unknown) => {
+    if (!v) return "";
+    const ms = Date.now() - new Date(v as string).getTime();
+    if (Number.isNaN(ms)) return "";
+    const m = Math.floor(ms / 60000);
+    if (m < 1) return "Just now";
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    const d = Math.floor(h / 24);
+    return d < 7 ? `${d}d ago` : new Date(v as string).toLocaleDateString();
+};
 
 export const formatDate = (v: unknown, withTime = false) => {
     if (!v) return "—";

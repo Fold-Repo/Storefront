@@ -11,11 +11,22 @@ import {
     ChatBubbleLeftRightIcon,
     BellIcon,
 } from "@heroicons/react/24/outline";
+import {
+    HomeIcon as HomeSolid,
+    ShoppingBagIcon as ShoppingBagSolid,
+    CubeIcon as CubeSolid,
+    PaintBrushIcon as PaintBrushSolid,
+    GlobeAltIcon as GlobeAltSolid,
+    ChatBubbleLeftRightIcon as ChatSolid,
+    BellIcon as BellSolid,
+} from "@heroicons/react/24/solid";
 
 export interface NavItem {
     href: string;
     label: string;
     icon: React.ElementType;
+    /** Filled icon shown when the item is active (Stitch fills the current icon). */
+    activeIcon?: React.ElementType;
     /** Active for every route under href (default true, except Home). */
     prefix?: boolean;
 }
@@ -28,25 +39,25 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
     {
         items: [
-            { href: "/dashboard", label: "Home", icon: HomeIcon, prefix: false },
-            { href: "/dashboard/sales", label: "Orders", icon: ShoppingBagIcon },
-            { href: "/dashboard/products", label: "Products", icon: CubeIcon },
+            { href: "/dashboard", label: "Home", icon: HomeIcon, activeIcon: HomeSolid, prefix: false },
+            { href: "/dashboard/sales", label: "Orders", icon: ShoppingBagIcon, activeIcon: ShoppingBagSolid },
+            { href: "/dashboard/products", label: "Products", icon: CubeIcon, activeIcon: CubeSolid },
         ],
     },
     {
         label: "Online store",
         items: [
-            { href: "/builder", label: "Store builder", icon: PaintBrushIcon },
-            { href: "/dashboard/domains", label: "Domains", icon: GlobeAltIcon },
+            { href: "/builder", label: "Store builder", icon: PaintBrushIcon, activeIcon: PaintBrushSolid },
+            { href: "/dashboard/domains", label: "Domains", icon: GlobeAltIcon, activeIcon: GlobeAltSolid },
         ],
     },
     {
         label: "Marketing",
-        items: [{ href: "/dashboard/whatsapp", label: "WhatsApp", icon: ChatBubbleLeftRightIcon }],
+        items: [{ href: "/dashboard/whatsapp", label: "WhatsApp", icon: ChatBubbleLeftRightIcon, activeIcon: ChatSolid }],
     },
     {
         label: "Settings",
-        items: [{ href: "/dashboard/settings/notifications", label: "Notifications", icon: BellIcon }],
+        items: [{ href: "/dashboard/settings/notifications", label: "Notifications", icon: BellIcon, activeIcon: BellSolid }],
     },
 ];
 

@@ -2,7 +2,8 @@
 
 import React from "react";
 import { usePathname } from "next/navigation";
-import { PageHeader, RouteTabs } from "@/components/dashboard/ui";
+import { PageHeader, RouteTabs, DLinkButton } from "@/components/dashboard/ui";
+import { ChatBubbleLeftRightIcon, MegaphoneIcon } from "@heroicons/react/24/outline";
 
 const TABS = [
     { href: "/dashboard/whatsapp", label: "Overview" },
@@ -19,7 +20,20 @@ export default function WhatsAppLayout({ children }: { children: React.ReactNode
 
     return (
         <div>
-            <PageHeader title="WhatsApp" description="Sell, chat and send campaigns to your customers on WhatsApp." />
+            <PageHeader
+                title="WhatsApp commerce"
+                description="Sell from your catalog in chat, follow up on carts and send campaigns to opted-in customers."
+                actions={
+                    <>
+                        <DLinkButton href="/dashboard/whatsapp/conversations" variant="secondary" icon={ChatBubbleLeftRightIcon}>
+                            Conversations
+                        </DLinkButton>
+                        <DLinkButton href="/dashboard/whatsapp/campaigns" icon={MegaphoneIcon}>
+                            New campaign
+                        </DLinkButton>
+                    </>
+                }
+            />
             <RouteTabs tabs={TABS} />
             {children}
         </div>

@@ -4,8 +4,16 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { TopNav } from "@/components/dashboard/TopNav";
+import { CommandPalette } from "@/components/dashboard/CommandPalette";
+import { dashboardSans, dashboardMono } from "@/components/dashboard/fonts";
 
 const COLLAPSE_KEY = "dashboard_sidebar_collapsed";
+
+// Point Tailwind's font-sans / font-mono at the Stitch fonts inside the dashboard only.
+const fontVars = {
+    "--font-sans": "var(--font-dashboard-sans), ui-sans-serif, system-ui, sans-serif",
+    "--font-mono": "var(--font-dashboard-mono), ui-monospace, monospace",
+} as React.CSSProperties;
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -25,9 +33,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const closeMobile = useCallback(() => setMobileMenuOpen(false), []);
 
     return (
-        <div className="flex h-screen overflow-hidden bg-zinc-50 font-inter text-zinc-900 antialiased">
+        <div
+            className={`${dashboardSans.variable} ${dashboardMono.variable} flex h-screen overflow-hidden bg-[#FAFAFA] font-sans text-zinc-900 antialiased`}
+            style={fontVars}
+        >
             <Sidebar collapsed={collapsed} onToggle={toggleCollapsed} />
             <MobileSidebar isOpen={mobileMenuOpen} onClose={closeMobile} />
+            <CommandPalette />
 
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 <TopNav onMenuClick={() => setMobileMenuOpen(true)} />

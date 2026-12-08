@@ -12,7 +12,7 @@ export const PRODUCT_TABS = [
     { href: "/dashboard/products/import", label: "Bulk import" },
 ];
 
-export const ProductsTabs: React.FC = () => <RouteTabs tabs={PRODUCT_TABS} />;
+export const ProductsTabs: React.FC<{ className?: string }> = ({ className }) => <RouteTabs tabs={PRODUCT_TABS} className={className} />;
 
 /** Two-column "create on the left, list on the right" layout used by catalog setup pages. */
 export const CatalogLayout: React.FC<{ form: React.ReactNode; children: React.ReactNode }> = ({ form, children }) => (

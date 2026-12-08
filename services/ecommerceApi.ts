@@ -5,6 +5,29 @@ export interface PaginationParams {
     page?: number;
     limit?: number;
     search?: string;
+    [key: string]: string | number | undefined;
+}
+
+/** GET /dashboard/summary-cards: this month's money figures vs last month. */
+export interface DashboardSummary {
+    totalSales: { value: number; last_month: number; percentage_change: number };
+    totalPurchases: { value: number; last_month: number; percentage_change: number };
+    salesReturn: { value: number; last_month: number; percentage_change: number };
+    todaySales: { value: number; last_month: number; percentage_change: number };
+}
+
+interface SaleCount {
+    count: number;
+    currentMonth: number;
+    lastMonth: number;
+    percentageChange: number;
+}
+/** GET /sales/summary/cards: order counts by status. */
+export interface SalesSummary {
+    totalSales: SaleCount;
+    completed: SaleCount;
+    pending: SaleCount;
+    cancelled: SaleCount;
 }
 
 export interface ProductPayload {
@@ -162,6 +185,14 @@ export const ecommerceApi = {
     getSaleById: async (id: string | number) => {
         const response = await apiClient.get(`${ENDPOINT.SALES}/${id}`);
         return response.data;
+    },
+    getSalesSummary: async (): Promise<SalesSummary> => {
+        const response = await apiClient.get(`${ENDPOINT.SALES}/summary/cards`);
+        return response.data?.data;
+    },
+    getDashboardSummary: async (): Promise<DashboardSummary> => {
+        const response = await apiClient.get("/dashboard/summary-cards");
+        return response.data?.data;
     },
     updateSaleStatus: async (id: string | number, status: string) => {
         const response = await apiClient.patch(`${ENDPOINT.SALES}/${id}/status`, { status });
