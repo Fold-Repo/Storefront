@@ -1,5 +1,5 @@
 /**
- * Runs the builder's unit tests (builder/**\/*.test.ts) with node:test.
+ * Runs the unit tests (builder/**\/*.test.ts and lib/**\/*.test.ts) with node:test.
  * TypeScript and JSX are compiled on the fly by jiti (already installed with
  * the Tailwind toolchain), with the "@/" path alias from tsconfig.json.
  * Usage: npm test (Node 20+).
@@ -21,6 +21,7 @@ function findTests(dir) {
 }
 
 const filter = process.argv[2];
-for (const file of findTests(join(root, "builder")).filter(f => !filter || f.includes(filter))) {
+const files = ["builder", "lib"].flatMap(dir => findTests(join(root, dir)));
+for (const file of files.filter(f => !filter || f.includes(filter))) {
   await jiti.import(file);
 }

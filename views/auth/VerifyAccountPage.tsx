@@ -22,6 +22,7 @@ export const VerifyAccountPage = () => {
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const autoResent = useRef(false);
 
   useEffect(() => {
     // Get email from URL params or localStorage
@@ -36,6 +37,15 @@ export const VerifyAccountPage = () => {
       inputRefs.current[0].focus();
     }
   }, [searchParams]);
+
+  // Arriving from sign-in (?resend=1): the code from sign-up has likely expired, so send a new one.
+  useEffect(() => {
+    if (autoResent.current || !email || searchParams.get("resend") !== "1") return;
+    autoResent.current = true;
+    resendOtp({ email, type: "verify_account" }).catch((error: unknown) => {
+      showError((error instanceof Error && error.message) || "Couldn't send a new code. Use Resend Code below.");
+    });
+  }, [email, searchParams, showError]);
 
   const handleOtpChange = (index: number, value: string) => {
     // Only allow numbers

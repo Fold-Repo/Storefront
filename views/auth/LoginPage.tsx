@@ -8,6 +8,8 @@ import { Button, Input, PasswordInput } from "@/components/ui";
 import { EnvelopeIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { login, googleLogin } from "@/services/auth";
 import { useToast } from "@/hooks/useToast";
+import { describeFieldErrors, fieldErrorsOf } from "@/lib/apiErrors";
+import { verifyPageUrl } from "@/views/auth/verifyLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { auth } from "@/lib/firebaseConfig";
@@ -106,16 +108,18 @@ export const LoginPage = () => {
     } catch (error: any) {
       console.error("Login error:", error);
 
-      // Handle field-specific errors
-      if (error.message && error.message.includes("fields")) {
-        try {
-          const errorData = JSON.parse(error.message);
-          if (errorData.fields) {
-            setErrors(errorData.fields);
-          }
-        } catch (e) {
-          showError(error.message || "Login failed. Please try again.");
-        }
+      // { status: 401, isVerify: false }: the account exists but its email isn't verified yet.
+      if (error?.notVerified) {
+        showError("Please verify your email first", "We've sent a new code to " + formData.email + ".");
+        router.push(verifyPageUrl(formData.email, { resend: true }));
+        return;
+      }
+
+      // { fields: { email: "..." } }: mark the fields that failed.
+      const fields = fieldErrorsOf(error);
+      if (fields) {
+        setErrors(fields);
+        showError("Please check the highlighted fields", describeFieldErrors(fields, { email: "Email", password: "Password" }));
       } else {
         showError(error.message || "Login failed. Please try again.");
       }

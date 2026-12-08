@@ -138,9 +138,11 @@ export const signup = async (payload: SignupPayload): Promise<any> => {
       throw new Error("Service temporarily unavailable. The server is currently down or overloaded. Please try again in a few moments.");
     }
 
-    // Handle timeout errors
+    // Handle timeout errors. The account may still have been created, so flag it.
     if (error.isTimeout || error.code === 'ECONNABORTED') {
-      throw new Error("Request timeout. The server is taking too long to respond. Please check your connection and try again.");
+      const timeoutError = new Error("Request timeout. The server is taking too long to respond. Please check your connection and try again.") as Error & { isTimeout?: boolean };
+      timeoutError.isTimeout = true;
+      throw timeoutError;
     }
 
     if (error instanceof AxiosError) {
@@ -345,7 +347,13 @@ export const login = async (email: string, password: string): Promise<any> => {
         error.response?.data?.error ||
         error.message ||
         "Login failed";
-      throw new Error(errorMessage);
+      // Keep what the login form needs: the status, per-field messages and whether the
+      // account still has to be verified ({ status: 401, isVerify: false }).
+      const loginError = new Error(errorMessage) as Error & { status?: number; fields?: unknown; notVerified?: boolean };
+      loginError.status = error.response?.status;
+      loginError.fields = error.response?.data?.fields;
+      loginError.notVerified = error.response?.data?.isVerify === false;
+      throw loginError;
     }
 
     // Handle network errors

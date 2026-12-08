@@ -14,6 +14,8 @@ import {
 import { signup, SignupPayload, uploadFile, generateSecurePassword, googleSignup } from "@/services/auth";
 import { searchAddressByPostcode, AddressSuggestion } from "@/services/address";
 import { useToast } from "@/hooks/useToast";
+import { describeFieldErrors, fieldErrorsOf } from "@/lib/apiErrors";
+import { verifyPageUrl } from "@/views/auth/verifyLink";
 import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebaseConfig";
 import Link from "next/link";
@@ -49,6 +51,37 @@ const POSITION_TYPES = [
 ];
 
 const SIGNUP_STORAGE_KEY = "signup_form_data";
+
+/** Names shown when the API reports a problem with several sign-up fields at once. */
+const FIELD_LABELS: Record<string, string> = {
+  firstname: "First name",
+  lastname: "Last name",
+  email: "Email",
+  password: "Password",
+  password_confirmation: "Password confirmation",
+  phone: "Phone",
+  position: "Position",
+  businessname: "Business name",
+  businesstype: "Business type",
+  currency: "Currency",
+  tin: "TIN",
+  website: "Website",
+  business_registration_number: "Registration number",
+  product_service: "Product/service",
+  product_description: "Product description",
+  addressline1: "Address line 1",
+  city: "City",
+  postcode: "Postcode",
+};
+
+/** The sign-up step that holds a field. */
+function stepForField(field: string): number {
+  if (["firstname", "lastname", "email", "phone", "position", "password", "password_confirmation"].includes(field)) return 2;
+  if (["businessname", "businesstype", "currency", "tin", "website", "business_registration_number"].includes(field)) return 3;
+  if (["product_service", "product_description"].includes(field)) return 4;
+  if (["addressline1", "city", "postcode"].includes(field)) return 5;
+  return 6;
+}
 
 export const SignupPage = () => {
   const router = useRouter();
@@ -713,60 +746,25 @@ export const SignupPage = () => {
     } catch (error: any) {
       console.error("Signup error:", error);
 
-      // If error contains field-specific errors, show them
-      if (error.message) {
-        try {
-          const errorData = JSON.parse(error.message);
-          if (errorData.fields) {
-            // Convert API field names to form field names (camelCase)
-            const fieldMapping: Record<string, string> = {
-              businessname: "businessname",
-              businesstype: "businesstype",
-              currency: "currency",
-              tin: "tin",
-              business_registration_number: "business_registration_number",
-              firstname: "firstname",
-              lastname: "lastname",
-              email: "email",
-              password: "password",
-              phone: "phone",
-              product_service: "product_service",
-              product_description: "product_description",
-              terms_condition: "terms_condition",
-              certify_correct_data: "certify_correct_data",
-              role: "role",
-              addressline1: "addressline1",
-              city: "city",
-              postcode: "postcode",
-            };
+      // The request timed out, but the server may still have created the account.
+      if (error?.isTimeout && formData.email) {
+        showError("Sign-up is taking longer than expected", "If your account was created, enter the code we email you.");
+        router.push(verifyPageUrl(formData.email, { resend: true }));
+        return;
+      }
 
-            const mappedErrors: Record<string, string> = {};
-            Object.keys(errorData.fields).forEach((key) => {
-              const formField = fieldMapping[key] || key;
-              mappedErrors[formField] = errorData.fields[key];
-            });
-
-            setErrors(mappedErrors);
-            showError("Please fix the validation errors below.");
-
-            // Navigate to the step with the first error
-            const firstErrorField = Object.keys(mappedErrors)[0];
-            if (firstErrorField === "firstname" || firstErrorField === "lastname" || firstErrorField === "email" || firstErrorField === "phone" || firstErrorField === "position" || firstErrorField === "password") {
-              setCurrentStep(2);
-            } else if (firstErrorField === "businessname" || firstErrorField === "businesstype" || firstErrorField === "currency" || firstErrorField === "tin" || firstErrorField === "website" || firstErrorField === "business_registration_number") {
-              setCurrentStep(3);
-            } else if (firstErrorField === "product_service" || firstErrorField === "product_description") {
-              setCurrentStep(4);
-            } else if (firstErrorField === "addressline1" || firstErrorField === "city" || firstErrorField === "postcode") {
-              setCurrentStep(5);
-            } else {
-              setCurrentStep(6);
-            }
-            return;
-          }
-        } catch (e) {
-          // If parsing fails, show generic error
-        }
+      // { status: 409, error: "Validation errors.", fields: { email: "Email address already exists." } }:
+      // mark each field that failed and open the step that holds the first one.
+      const fields = fieldErrorsOf(error);
+      if (fields) {
+        setErrors(fields);
+        showError("Please fix the highlighted fields", describeFieldErrors(fields, FIELD_LABELS));
+        const firstErrorField = Object.keys(fields)[0];
+        setCurrentStep(stepForField(firstErrorField));
+        setTimeout(() => {
+          document.querySelector(`[name="${firstErrorField}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 50);
+        return;
       }
       showError(error.message || "Signup failed. Please try again.");
     } finally {

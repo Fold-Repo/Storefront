@@ -348,7 +348,23 @@ const responseInterceptor = async (error: AxiosError) => {
     return Promise.reject(error);
 };
 
-apiClient.interceptors.response.use((response) => response, responseInterceptor);
-client.interceptors.response.use((response) => response, responseInterceptor);
+/**
+ * Keeps the API's HTTP status and per-field validation messages on the Error that
+ * responseInterceptor rejects with, so forms can mark the fields that failed
+ * (read them with fieldErrorsOf from lib/apiErrors).
+ */
+const rejectWithDetails = (error: AxiosError) =>
+    responseInterceptor(error).catch((rejected: unknown) => {
+        const data = error.response?.data as { fields?: unknown } | undefined;
+        if (rejected && typeof rejected === "object") {
+            const target = rejected as { status?: number; fields?: unknown };
+            if (target.status === undefined && error.response?.status) target.status = error.response.status;
+            if (target.fields === undefined && data?.fields && typeof data.fields === "object") target.fields = data.fields;
+        }
+        throw rejected;
+    });
+
+apiClient.interceptors.response.use((response) => response, rejectWithDetails);
+client.interceptors.response.use((response) => response, rejectWithDetails);
 
 export default apiClient;
