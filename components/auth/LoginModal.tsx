@@ -8,6 +8,7 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 import { auth } from "@/lib/firebaseConfig";
 import { useToast } from "@/hooks/useToast";
+import { verifyPageUrl } from "@/views/auth/verifyLink";
 import { login, googleLogin } from "@/services/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
@@ -154,6 +155,12 @@ const LoginModal: React.FC<LoginModalProps> = ({
       onClose();
       router.push("/");
     } catch (error: any) {
+      // The account exists but its email isn't verified yet: send them to enter a fresh code.
+      if (error?.notVerified) {
+        showError("Please verify your email first", "We've sent a new code to " + formData.email + ".");
+        router.push(verifyPageUrl(formData.email, { resend: true }));
+        return;
+      }
       showError(error.message || "Login failed");
     } finally {
       setLoading(false);

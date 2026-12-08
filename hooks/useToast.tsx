@@ -33,13 +33,13 @@ export const useToast = () => {
         const selectedColors = colorClasses[color];
         let toastId: string | number | null;
 
-        // Create toast options with 5-second auto-dismiss
+        // Errors stay up for 10 seconds (long enough to read which fields failed); others 5.
         const toastOptions = {
             title: message,
             description,
             color,
             variant: "flat" as const,
-            timeout: 5000,
+            timeout: color === 'danger' ? 10000 : 5000,
             radius: "lg" as const,
             endContent: (
                 <Button
@@ -63,6 +63,13 @@ export const useToast = () => {
         };
 
         toastId = addToast(toastOptions);
+
+        // HeroUI pauses its own timer while the toast area counts as hovered or focused,
+        // which can keep a toast up indefinitely; close it ourselves when the time is up.
+        if (toastId !== null && toastId !== undefined) {
+            const key = String(toastId);
+            setTimeout(() => closeToast(key), toastOptions.timeout);
+        }
     }, []);
 
     const showSuccess = useCallback((message: string, description?: string) => {
