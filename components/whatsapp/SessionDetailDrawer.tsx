@@ -17,8 +17,8 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
     <Drawer isOpen={isOpen} onOpenChange={(open) => !open && onClose()} placement="right" size="lg">
       <div className="p-6">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">Session Details</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <h2 className="text-2xl font-bold text-zinc-900">Session Details</h2>
+          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
             <XMarkIcon className="w-6 h-6" />
           </button>
         </div>
@@ -26,22 +26,22 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
         <div className="space-y-6">
           {/* Customer Info */}
           <div>
-            <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Customer</h3>
-            <p className="text-lg font-medium text-gray-900">{session.from_phone}</p>
+            <h3 className="text-sm font-semibold text-zinc-700 uppercase tracking-wide mb-2">Customer</h3>
+            <p className="text-lg font-medium text-zinc-900">{session.from_phone}</p>
           </div>
 
           {/* Status */}
           <div>
-            <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Status</h3>
+            <h3 className="text-sm font-semibold text-zinc-700 uppercase tracking-wide mb-2">Status</h3>
             <div className="flex gap-4">
               <div>
-                <span className="text-sm text-gray-600">Step:</span>
+                <span className="text-sm text-zinc-600">Step:</span>
                 <span className="ml-2 px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
                   {session.step.replace(/_/g, " ")}
                 </span>
               </div>
               <div>
-                <span className="text-sm text-gray-600">Payment:</span>
+                <span className="text-sm text-zinc-600">Payment:</span>
                 <span className="ml-2 px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                   {session.payment_status}
                 </span>
@@ -52,22 +52,22 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
           {/* Cart Items */}
           {session.cart_items && session.cart_items.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Cart Items</h3>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
+              <h3 className="text-sm font-semibold text-zinc-700 uppercase tracking-wide mb-2">Cart Items</h3>
+              <div className="border border-zinc-200 rounded-lg overflow-hidden">
                 <table className="w-full">
-                  <thead className="bg-gray-50">
+                  <thead className="bg-zinc-50">
                     <tr>
-                      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Product</th>
-                      <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Qty</th>
-                      <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Price</th>
+                      <th className="px-4 py-2 text-left text-xs font-semibold text-zinc-600">Product</th>
+                      <th className="px-4 py-2 text-left text-xs font-semibold text-zinc-600">Qty</th>
+                      <th className="px-4 py-2 text-right text-xs font-semibold text-zinc-600">Price</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
+                  <tbody className="divide-y divide-zinc-200">
                     {session.cart_items.map((item, idx) => (
                       <tr key={idx}>
-                        <td className="px-4 py-2 text-sm text-gray-900">{item.name || `Product ${item.product_id}`}</td>
-                        <td className="px-4 py-2 text-sm text-gray-600">{item.quantity}</td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-900">
+                        <td className="px-4 py-2 text-sm text-zinc-900">{item.name || `Product ${item.product_id}`}</td>
+                        <td className="px-4 py-2 text-sm text-zinc-600">{item.quantity}</td>
+                        <td className="px-4 py-2 text-sm text-right text-zinc-900">
                           £{item.unit_price.toFixed(2)}
                         </td>
                       </tr>
@@ -77,7 +77,7 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
               </div>
               {session.cart_total && (
                 <div className="mt-2 text-right">
-                  <p className="text-lg font-bold text-gray-900">Total: £{session.cart_total.toFixed(2)}</p>
+                  <p className="text-lg font-bold text-zinc-900">Total: £{session.cart_total.toFixed(2)}</p>
                 </div>
               )}
             </div>
@@ -86,7 +86,7 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
           {/* Sale Link */}
           {session.sale_id && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Sale</h3>
+              <h3 className="text-sm font-semibold text-zinc-700 uppercase tracking-wide mb-2">Sale</h3>
               <a
                 href={`/dashboard/sales/${session.sale_id}`}
                 target="_blank"
@@ -102,7 +102,7 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
           {/* Payment Link */}
           {session.payment_link_url && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Payment Link</h3>
+              <h3 className="text-sm font-semibold text-zinc-700 uppercase tracking-wide mb-2">Payment Link</h3>
               <a
                 href={session.payment_link_url}
                 target="_blank"
@@ -118,8 +118,8 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
           {/* Address */}
           {session.address && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Delivery Address</h3>
-              <p className="text-sm text-gray-900">
+              <h3 className="text-sm font-semibold text-zinc-700 uppercase tracking-wide mb-2">Delivery Address</h3>
+              <p className="text-sm text-zinc-900">
                 {session.address.line1}
                 <br />
                 {session.address.city} {session.address.postcode}
@@ -128,15 +128,15 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({ sessio
           )}
 
           {/* Timestamps */}
-          <div className="pt-4 border-t border-gray-200">
+          <div className="pt-4 border-t border-zinc-200">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="text-gray-600">Created:</span>
-                <p className="text-gray-900">{new Date(session.created_at).toLocaleString()}</p>
+                <span className="text-zinc-600">Created:</span>
+                <p className="text-zinc-900">{new Date(session.created_at).toLocaleString()}</p>
               </div>
               <div>
-                <span className="text-gray-600">Updated:</span>
-                <p className="text-gray-900">{new Date(session.updated_at).toLocaleString()}</p>
+                <span className="text-zinc-600">Updated:</span>
+                <p className="text-zinc-900">{new Date(session.updated_at).toLocaleString()}</p>
               </div>
             </div>
           </div>

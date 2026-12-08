@@ -30,7 +30,38 @@ import {
   ArrowUpIcon,
   ChatBubbleLeftRightIcon,
   MegaphoneIcon,
+  ArrowTopRightOnSquareIcon,
+  PaintBrushIcon,
 } from "@heroicons/react/24/outline";
+import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/20/solid";
+import {
+  PageHeader,
+  DButton,
+  DLinkButton,
+  Card,
+  CardHeader,
+  CardBody,
+  StatCard,
+  Badge,
+  EmptyState,
+  TableSkeleton,
+  statusTone,
+  formatMoney,
+  formatDate,
+} from "@/components/dashboard/ui";
+import { ecommerceApi } from "@/services/ecommerceApi";
+import { useWhatsAppOverview } from "@/hooks/useWhatsApp";
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+};
+
+const listFrom = (data: any): any[] => (Array.isArray(data) ? data : data?.data || data?.rows || []);
+const totalFrom = (data: any): number => {
+  const list = listFrom(data);
+  return Number(data?.total ?? data?.meta?.total ?? data?.pagination?.total ?? list.length) || 0;
+};
 import Link from "next/link";
 import Image from "next/image";
 import { NAV_CONSTANT } from "@/constants";
@@ -74,6 +105,31 @@ export const DashboardPage = () => {
   const [marketingData, setMarketingData] = useState<any[]>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [timePeriod, setTimePeriod] = useState<"daily" | "weekly" | "monthly">("daily");
+
+  // Overview data (recent orders, product count)
+  const [recentOrders, setRecentOrders] = useState<any[]>([]);
+  const [productCount, setProductCount] = useState<number | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const { data: waOverview } = useWhatsAppOverview(user?.business_id || 0);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    (async () => {
+      setOverviewLoading(true);
+      const [salesRes, productsRes] = await Promise.allSettled([
+        ecommerceApi.getSales({ page: 1, limit: 5 }),
+        ecommerceApi.getProducts({ page: 1, limit: 1 }),
+      ]);
+      if (cancelled) return;
+      if (salesRes.status === "fulfilled") setRecentOrders(listFrom(salesRes.value).slice(0, 5));
+      if (productsRes.status === "fulfilled") setProductCount(totalFrom(productsRes.value));
+      setOverviewLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   // Check authentication
   useEffect(() => {
@@ -196,7 +252,7 @@ export const DashboardPage = () => {
 
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50/30">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <CaptivatingLoader
           loadingTexts={["Accessing your dashboard...", "Loading your storefronts...", "Preparing analytics..."]}
           subText="Just a moment while we get things ready"
@@ -210,6 +266,13 @@ export const DashboardPage = () => {
   }
 
   const pages = siteData ? Object.keys(siteData.pages || {}) : [];
+
+  const setupSteps = [
+    { label: "Create your storefront", href: "/dashboard", done: allSites.length > 0 },
+    { label: "Add your first product", href: "/dashboard/products/new", done: (productCount ?? 0) > 0 },
+    { label: "Connect WhatsApp", href: "/dashboard/whatsapp/connect", done: !!waOverview?.is_connected },
+    { label: "Use a custom domain", href: "/dashboard/domains", done: !!(siteData as any)?.customDomain },
+  ];
 
   // Handle site selection
   const handleSiteSelect = (site: GeneratedSite) => {
@@ -240,22 +303,13 @@ export const DashboardPage = () => {
         </div>
       )}
 
-      <div className="space-y-8">
-        {/* Welcome Section with Site Switcher */}
-        <div className="mb-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div>
-              <h1 className="text-3xl font-black text-neutral-900 mb-2 tracking-tighter">
-                Welcome back, {user?.firstname || "User"}!
-              </h1>
-              <p className="text-neutral-500 font-medium">
-                Manage your storefronts, view analytics, and customize your pages.
-              </p>
-            </div>
-
-            {/* Site Switcher or Create Button */}
-            <div className="w-full lg:w-80">
-              {allSites.length > 0 ? (
+      <div className="space-y-6">
+        <PageHeader
+          title={`${greeting()}, ${user?.firstname || "there"}`}
+          description="Here's what's happening with your store."
+          actions={
+            allSites.length > 0 ? (
+              <div className="w-full sm:w-72">
                 <SiteSwitcher
                   sites={allSites}
                   activeSite={activeSite}
@@ -265,251 +319,195 @@ export const DashboardPage = () => {
                   maxSites={maxStorefronts}
                   onUpgrade={() => router.push('/dashboard/settings?tab=billing')}
                 />
-              ) : (
-                <div className="flex gap-3">
-                  {canCreate ? (
-                    <Button
-                      onPress={() => setWizardOpen(true)}
-                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 font-black uppercase tracking-widest text-xs py-5 shadow-lg"
-                    >
-                      <PlusIcon className="w-5 h-5" />
-                      Create Storefront
-                    </Button>
-                  ) : (
-                    <Button
-                      onPress={() => router.push('/dashboard/settings?tab=billing')}
-                      className="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 text-white flex items-center justify-center gap-2 font-semibold py-5"
-                    >
-                      <ArrowUpIcon className="w-5 h-5" />
-                      Upgrade Plan
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+              </div>
+            ) : canCreate ? (
+              <DButton icon={PlusIcon} onClick={() => setWizardOpen(true)}>
+                Create storefront
+              </DButton>
+            ) : (
+              <DButton icon={ArrowUpIcon} onClick={() => router.push('/dashboard/settings?tab=billing')}>
+                Upgrade plan
+              </DButton>
+            )
+          }
+        />
 
-        {/* No Storefront - Call to Action */}
+        {/* No storefront yet */}
         {allSites.length === 0 && !loading && (
-          <div className="mb-8 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl shadow-xl p-8 text-center border border-white/10">
-            <div className="max-w-2xl mx-auto">
-              <div className="bg-white/10 w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-6 backdrop-blur-md">
-                <SparklesIcon className="w-12 h-12 text-white" />
+          <Card className="overflow-hidden">
+            <div className="flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
+              <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                <SparklesIcon className="h-7 w-7" />
               </div>
-              <h2 className="text-3xl font-black text-white mb-4 tracking-tighter">
-                Create Your First Storefront
-              </h2>
-              <p className="text-white/80 mb-8 text-lg font-medium leading-relaxed">
-                Get started by creating your e-commerce storefront. Our AI-powered wizard will guide you through the process in minutes.
-              </p>
-              <Button
-                onPress={() => setWizardOpen(true)}
-                className="bg-white text-blue-600 hover:bg-neutral-100 px-10 py-7 text-lg font-black uppercase tracking-widest shadow-2xl flex items-center gap-3 mx-auto transition-transform hover:scale-105 active:scale-95"
-                size="lg"
-              >
-                <SparklesIcon className="w-6 h-6" />
-                Create Storefront Now
-              </Button>
+              <div className="flex-1">
+                <h2 className="text-lg font-semibold text-zinc-900">Create your first storefront</h2>
+                <p className="mt-1 max-w-xl text-sm text-zinc-500">
+                  Answer a few questions and our AI builds a ready-to-sell store for you in minutes. You can change everything later.
+                </p>
+              </div>
+              <DButton icon={SparklesIcon} onClick={() => setWizardOpen(true)} disabled={!canCreate}>
+                Start the wizard
+              </DButton>
             </div>
-          </div>
+          </Card>
         )}
 
-        {/* Trends Chart */}
-        {user?.business_id && (
-          <div className="mb-8">
-            <TrendsChart
-              salesData={salesData}
-              marketingData={marketingData}
-              loading={analyticsLoading}
-              onPeriodChange={handlePeriodChange}
-            />
-          </div>
-        )}
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {[
-            { label: "Total Visits", value: stats.totalVisits, icon: EyeIcon },
-            { label: "Page Views", value: stats.totalViews, icon: ChartBarIcon },
-            { label: "Products", value: stats.totalProducts, icon: CubeIcon },
-            { label: "Orders", value: stats.totalOrders, icon: ShoppingCartIcon },
-          ].map((stat, i) => (
-            <div key={i} className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-6 hover:shadow-md transition-shadow">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-black text-neutral-400 uppercase tracking-widest leading-none mb-2">{stat.label}</p>
-                  <p className="text-2xl font-black text-neutral-900 tracking-tighter">{stat.value}</p>
-                </div>
-                <div className="bg-blue-50 rounded-xl p-3">
-                  <stat.icon className="w-6 h-6 text-blue-600" />
-                </div>
-              </div>
-            </div>
-          ))}
+        {/* KPIs */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard label="Store visits" value={stats.totalVisits.toLocaleString()} icon={EyeIcon} loading={analyticsLoading} />
+          <StatCard label="Page views" value={stats.totalViews.toLocaleString()} icon={ChartBarIcon} loading={analyticsLoading} />
+          <StatCard label="Orders" value={stats.totalOrders.toLocaleString()} icon={ShoppingCartIcon} loading={analyticsLoading} href="/dashboard/sales" />
+          <StatCard label="Products" value={productCount === null ? "—" : productCount.toLocaleString()} icon={CubeIcon} loading={productCount === null && overviewLoading} href="/dashboard/products" />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Marketing Strategy Card */}
-            <div className="relative bg-gradient-to-br from-blue-900 via-blue-700 to-blue-400 rounded-2xl shadow-xl border border-white/10 overflow-hidden text-white">
-              {/* Ripple Effects */}
-              <div className="absolute -top-20 -right-20 w-40 h-40 bg-blue-300/30 rounded-full blur-3xl animate-ripple"></div>
-              <div className="absolute -bottom-16 -left-16 w-32 h-32 bg-blue-500/40 rounded-full blur-2xl animate-ripple-delay-1"></div>
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-blue-600/20 rounded-full blur-3xl animate-ripple-delay-2"></div>
-              <div className="absolute top-0 right-1/4 w-24 h-24 bg-blue-400/25 rounded-full blur-2xl animate-ripple"></div>
-              <div className="absolute bottom-0 left-1/3 w-36 h-36 bg-blue-500/30 rounded-full blur-3xl animate-ripple-delay-1"></div>
-              
-              {/* Deep Blue Depth at Bottom Right */}
-              <div className="absolute bottom-0 right-0 w-64 h-64 bg-blue-950/60 rounded-full blur-3xl"></div>
-              <div className="absolute -bottom-8 -right-8 w-48 h-48 bg-blue-900/70 rounded-full blur-2xl"></div>
-              <div className="absolute bottom-4 right-4 w-32 h-32 bg-blue-800/50 rounded-full blur-xl"></div>
-              
-              <div className="relative z-10">
-                <div className="p-6 border-b border-white/10 flex items-center gap-4">
-                  <div className="bg-white/20 rounded-xl p-2.5 backdrop-blur-sm">
-                    <SparklesIcon className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-black text-white tracking-tighter">Marketing Strategy</h2>
-                    <p className="text-sm text-white/80 font-medium">Grow your business with smart marketing</p>
-                  </div>
-                </div>
-
-                <div className="p-6 space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Link href="/dashboard/whatsapp" className="bg-white/10 backdrop-blur-sm rounded-xl p-4 hover:bg-white/20 transition-all border border-white/10">
-                      <div className="flex items-center gap-3 mb-2">
-                        <ChatBubbleLeftRightIcon className="w-5 h-5 text-white" />
-                        <h3 className="font-bold text-white text-sm">WhatsApp Commerce</h3>
-                      </div>
-                      <p className="text-white/70 text-xs">Connect with customers via WhatsApp</p>
-                    </Link>
-                    
-                    <Link href="/dashboard/whatsapp/marketing" className="bg-white/10 backdrop-blur-sm rounded-xl p-4 hover:bg-white/20 transition-all border border-white/10">
-                      <div className="flex items-center gap-3 mb-2">
-                        <MegaphoneIcon className="w-5 h-5 text-white" />
-                        <h3 className="font-bold text-white text-sm">Marketing Campaigns</h3>
-                      </div>
-                      <p className="text-white/70 text-xs">Create and manage campaigns</p>
-                    </Link>
-                  </div>
-
-                  <div className="pt-4 border-t border-white/10">
-                    <p className="text-xs text-white/60 mb-3">Quick Tips:</p>
-                    <ul className="space-y-2 text-xs text-white/80">
-                      <li className="flex items-start gap-2">
-                        <span className="text-white/40 mt-0.5">•</span>
-                        <span>Use WhatsApp to engage customers directly and increase conversions</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="text-white/40 mt-0.5">•</span>
-                        <span>Build your subscriber list to send targeted marketing messages</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="text-white/40 mt-0.5">•</span>
-                        <span>Track campaign performance and optimize your marketing strategy</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Website Overview Card */}
-            {siteData && (
-              <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
-                <div className="p-6 border-b border-neutral-50 flex items-center gap-4">
-                  <div className="bg-blue-50 rounded-xl p-2.5">
-                    <GlobeAltIcon className="w-6 h-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-black text-neutral-900 tracking-tighter">Website Overview</h2>
-                    <p className="text-sm text-neutral-500 font-medium">Your storefront information</p>
-                  </div>
-                </div>
-
-                <div className="p-6">
-                  <div className="bg-neutral-50 rounded-2xl border border-neutral-100 p-5 space-y-4">
-                    <div>
-                      <h3 className="text-lg font-black text-neutral-900 tracking-tight">{siteData.companyName}</h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                        <p className="text-sm text-neutral-500 font-mono font-medium">{getSubdomainWithDomain(siteData.subdomain)}</p>
-                      </div>
-                    </div>
-                    <div className="pt-4 border-t border-neutral-200">
-                      <Link href="/dashboard/domains">
-                        <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 font-black uppercase tracking-widest text-xs py-5 px-6 shadow-lg shadow-blue-100">
-                          <GlobeAltIcon className="w-4 h-4" />
-                          Manage Domains & Editor
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          {/* Chart */}
+          <div className="xl:col-span-2">
+            {user?.business_id ? (
+              <TrendsChart
+                salesData={salesData}
+                marketingData={marketingData}
+                loading={analyticsLoading}
+                onPeriodChange={handlePeriodChange}
+              />
+            ) : (
+              <Card>
+                <EmptyState icon={ChartBarIcon} title="Analytics unavailable" description="Link a business to your account to see sales and traffic trends." />
+              </Card>
             )}
           </div>
 
-          {/* Sidebar */}
+          {/* Right column */}
           <div className="space-y-6">
-            {/* Live Status Card */}
-            <div className="bg-neutral-900 rounded-3xl shadow-2xl p-6 text-white overflow-hidden relative border border-white/5">
-              <div className="relative z-10">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="bg-white/10 rounded-xl p-2">
-                    <LinkIcon className="w-5 h-5 text-blue-400" />
-                  </div>
-                  <h2 className="text-lg font-black tracking-tighter uppercase text-blue-400 tracking-widest text-xs">Live Status</h2>
-                </div>
-
+            {/* Your store */}
+            <Card>
+              <CardHeader
+                title="Your store"
+                icon={GlobeAltIcon}
+                actions={siteData ? <Badge tone="green" dot>Live</Badge> : <Badge>Not launched</Badge>}
+              />
+              <CardBody className="space-y-4">
                 {siteData ? (
-                  <div className="space-y-6">
-                    <div className="space-y-1">
-                      <p className="text-[10px] uppercase font-black text-white/40 tracking-widest">Public Address</p>
-                      <p className="text-sm font-bold text-white font-mono truncate bg-white/5 p-2 rounded-lg">
+                  <>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-zinc-900">{siteData.companyName}</p>
+                      <a
+                        href={getSubdomainUrl(subdomain)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 block truncate font-mono text-xs text-zinc-500 hover:text-blue-600"
+                      >
                         {subdomain}.{getMainDomain()}
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <DLinkButton href={getSubdomainUrl(subdomain)} external variant="secondary" icon={ArrowTopRightOnSquareIcon}>
+                        Visit
+                      </DLinkButton>
+                      <DLinkButton href="/builder" icon={PaintBrushIcon}>
+                        Edit store
+                      </DLinkButton>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-zinc-500">Create a storefront to get your own web address.</p>
+                )}
+              </CardBody>
+            </Card>
+
+            {/* Setup checklist */}
+            {setupSteps.some((s) => !s.done) && (
+              <Card>
+                <CardHeader
+                  title="Get set up"
+                  description={`${setupSteps.filter((s) => s.done).length} of ${setupSteps.length} done`}
+                />
+                <div className="px-5 pt-3">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className="h-full rounded-full bg-blue-600 transition-all"
+                      style={{ width: `${(setupSteps.filter((s) => s.done).length / setupSteps.length) * 100}%` }}
+                    />
+                  </div>
+                </div>
+                <ul className="p-2">
+                  {setupSteps.map((step) => (
+                    <li key={step.label}>
+                      <Link
+                        href={step.href}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-zinc-50"
+                      >
+                        {step.done ? (
+                          <CheckCircleSolid className="h-5 w-5 shrink-0 text-emerald-500" />
+                        ) : (
+                          <span className="h-5 w-5 shrink-0 rounded-full border-2 border-dashed border-zinc-300" />
+                        )}
+                        <span className={step.done ? "text-zinc-400 line-through" : "font-medium text-zinc-700"}>{step.label}</span>
+                        {!step.done && <ArrowRightIcon className="ml-auto h-4 w-4 text-zinc-300" />}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          {/* Recent orders */}
+          <Card className="xl:col-span-2 overflow-hidden">
+            <CardHeader
+              title="Recent orders"
+              actions={
+                <Link href="/dashboard/sales" className="text-sm font-medium text-blue-600 hover:text-blue-700">
+                  View all
+                </Link>
+              }
+            />
+            {overviewLoading ? (
+              <TableSkeleton rows={4} cols={4} />
+            ) : recentOrders.length === 0 ? (
+              <EmptyState icon={ShoppingCartIcon} title="No orders yet" description="New orders from your store will show up here." />
+            ) : (
+              <ul className="divide-y divide-zinc-100">
+                {recentOrders.map((o) => (
+                  <li key={o.id ?? o.invoice_no} className="flex items-center gap-4 px-5 py-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-zinc-900">{o.customer?.name || "Guest"}</p>
+                      <p className="text-xs text-zinc-500">
+                        #{o.invoice_no || o.id} · {formatDate(o.created_at || o.transaction_date)}
                       </p>
                     </div>
+                    <Badge tone={statusTone(o.status)}>{o.status || "Pending"}</Badge>
+                    <p className="w-28 text-right font-medium tabular-nums text-zinc-900">{formatMoney(o.final_total)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
-                    <a
-                      href={getSubdomainUrl(subdomain)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-3 w-full py-4 px-6 bg-blue-600 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40"
-                    >
-                      Visit My Store
-                      <ArrowRightIcon className="w-4 h-4" />
-                    </a>
+          {/* Grow */}
+          <Card>
+            <CardHeader title="Grow your sales" icon={MegaphoneIcon} />
+            <div className="p-2">
+              {[
+                { href: "/dashboard/whatsapp", icon: ChatBubbleLeftRightIcon, title: "WhatsApp commerce", desc: "Chat with shoppers and take orders" },
+                { href: "/dashboard/whatsapp/campaigns", icon: MegaphoneIcon, title: "Campaigns", desc: "Send broadcasts to your subscribers" },
+                { href: "/dashboard/domains", icon: GlobeAltIcon, title: "Custom domain", desc: "Use your own web address" },
+              ].map((l) => (
+                <Link key={l.href} href={l.href} className="group flex items-start gap-3 rounded-lg px-3 py-3 hover:bg-zinc-50">
+                  <div className="rounded-lg bg-zinc-100 p-2 text-zinc-600 group-hover:bg-blue-50 group-hover:text-blue-600">
+                    <l.icon className="h-4 w-4" />
                   </div>
-                ) : (
-                  <p className="text-sm text-white/40 font-medium italic">Not launched yet.</p>
-                )}
-              </div>
-              <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-blue-600/20 blur-3xl rounded-full"></div>
-            </div>
-
-            {/* Quick Links Card */}
-            <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-6">
-              <h2 className="text-sm font-black text-neutral-300 uppercase tracking-widest mb-4">Quick Links</h2>
-              <div className="grid grid-cols-1 gap-2">
-                <Link href="/dashboard/domains">
-                  <Button variant="bordered" className="w-full justify-start border-neutral-100 hover:border-neutral-200 gap-3 text-neutral-600 hover:text-blue-600 py-6 transition-all">
-                    <GlobeAltIcon className="w-4 h-4" />
-                    Domains & Editor
-                  </Button>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-zinc-900">{l.title}</p>
+                    <p className="text-xs text-zinc-500">{l.desc}</p>
+                  </div>
+                  <ArrowRightIcon className="mt-1 h-4 w-4 text-zinc-300 group-hover:text-zinc-500" />
                 </Link>
-                <Link href="/dashboard/whatsapp">
-                  <Button variant="bordered" className="w-full justify-start border-neutral-100 hover:border-neutral-200 gap-3 text-neutral-600 hover:text-blue-600 py-6 transition-all">
-                    <ChatBubbleLeftRightIcon className="w-4 h-4" />
-                    WhatsApp Commerce
-                  </Button>
-                </Link>
-              </div>
+              ))}
             </div>
-          </div>
+          </Card>
         </div>
 
         <StorefrontWizard

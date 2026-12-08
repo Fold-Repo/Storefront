@@ -36,20 +36,20 @@ export const ConnectedNumbersList: React.FC<ConnectedNumbersListProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-      <h2 className="text-xl font-semibold text-gray-900 mb-4">Connected Numbers</h2>
+    <div className="bg-white rounded-xl border border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-6">
+      <h2 className="text-xl font-semibold text-zinc-900 mb-4">Connected Numbers</h2>
       <div className="space-y-4">
         {numbers.map((number) => (
           <div
             key={number.id}
-            className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors"
+            className="border border-zinc-200 rounded-lg p-4 hover:bg-zinc-50 transition-colors"
           >
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
                 <CheckCircleIcon className="w-5 h-5 text-green-500" />
                 <div>
-                  <p className="font-semibold text-gray-900">{number.display_phone_number}</p>
-                  <p className="text-sm text-gray-500">
+                  <p className="font-semibold text-zinc-900">{number.display_phone_number}</p>
+                  <p className="text-sm text-zinc-500">
                     {number.is_active ? "Active" : "Inactive"}
                   </p>
                 </div>
@@ -67,8 +67,8 @@ export const ConnectedNumbersList: React.FC<ConnectedNumbersListProps> = ({
               </Button>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-gray-200">
-              <p className="text-sm font-semibold text-gray-700 mb-2">Update Access Token</p>
+            <div className="mt-4 pt-4 border-t border-zinc-200">
+              <p className="text-sm font-semibold text-zinc-700 mb-2">Update Access Token</p>
               <div className="flex gap-2">
                 <Input
                   name={`token_${number.id}`}

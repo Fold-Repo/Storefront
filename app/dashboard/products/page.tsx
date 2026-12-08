@@ -2,30 +2,36 @@
 
 import React, { useState, useEffect } from "react";
 import { ecommerceApi } from "@/services/ecommerceApi";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui";
 import { useToast } from "@/hooks/useToast";
+import { PlusIcon, ArrowPathIcon, TrashIcon, ArchiveBoxIcon, CloudArrowUpIcon } from "@heroicons/react/24/outline";
 import {
-    MagnifyingGlassIcon,
-    PlusIcon,
-    ArrowPathIcon,
-    PencilSquareIcon,
-    TrashIcon,
-    ArchiveBoxIcon,
-} from "@heroicons/react/24/outline";
-import Link from "next/link";
+    PageHeader,
+    Card,
+    Toolbar,
+    SearchInput,
+    DButton,
+    DLinkButton,
+    Table,
+    THead,
+    TBody,
+    TR,
+    TD,
+    TableSkeleton,
+    EmptyState,
+    Badge,
+    BadgeTone,
+    Segmented,
+    formatMoney,
+} from "@/components/dashboard/ui";
+import { ProductsTabs } from "@/components/dashboard/ProductsTabs";
+
+type StockFilter = "all" | "in" | "low" | "out";
 
 export default function ProductsPage() {
     const [products, setProducts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [stockFilter, setStockFilter] = useState<StockFilter>("all");
     const { showError, showSuccess } = useToast();
 
     const fetchProducts = async () => {
@@ -56,144 +62,152 @@ export default function ProductsPage() {
         }
     };
 
-    const getStockStatus = (quantity: number, alertLimit: number = 10) => {
-        if (quantity <= 0) return { label: "Out of Stock", color: "bg-red-50 text-red-600 border-red-100" };
-        if (quantity <= alertLimit) return { label: "Low Stock", color: "bg-amber-50 text-amber-600 border-amber-100" };
-        return { label: "In Stock", color: "bg-green-50 text-green-600 border-green-100" };
+    const getStockStatus = (quantity: number, alertLimit: number = 10): { label: string; tone: BadgeTone; key: StockFilter } => {
+        if (quantity <= 0) return { label: "Out of stock", tone: "red", key: "out" };
+        if (quantity <= alertLimit) return { label: "Low stock", tone: "amber", key: "low" };
+        return { label: "In stock", tone: "green", key: "in" };
     };
 
-    return (
-        <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="relative flex-1 max-w-md">
-                    <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-                    <input
-                        type="text"
-                        placeholder="Search products..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-neutral-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-medium"
-                    />
-                </div>
-                <div className="flex items-center gap-3">
-                    <Link href="/dashboard/products/new">
-                        <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2 h-11 px-6 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-blue-100">
-                            <PlusIcon className="w-5 h-5" />
-                            Add Product
-                        </Button>
-                    </Link>
-                    <Button onPress={fetchProducts} variant="light" size="sm" className="bg-white border-neutral-200 text-neutral-600 h-11 w-11 p-0 rounded-2xl">
-                        <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
-                    </Button>
-                </div>
-            </div>
+    const q = search.trim().toLowerCase();
+    const filtered = products.filter((p) => {
+        if (stockFilter !== "all" && getStockStatus(p.quantity_limit || 0, p.stock_alert).key !== stockFilter) return false;
+        if (!q) return true;
+        return [p.name, p.sku, p.category?.name].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+    });
 
-            <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden">
-                <Table>
-                    <TableHeader className="bg-neutral-50/50">
-                        <TableRow>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Product</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Category</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Price</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Stock</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">SKU</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px] text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            Array.from({ length: 5 }).map((_, i) => (
-                                <TableRow key={i}>
-                                    {Array.from({ length: 6 }).map((_, j) => (
-                                        <TableCell key={j}>
-                                            <div className="h-4 bg-neutral-100 rounded-lg animate-pulse"></div>
-                                        </TableCell>
-                                    ))}
-                                </TableRow>
-                            ))
-                        ) : products.length > 0 ? (
-                            products.map((product) => {
-                                const stockStatus = getStockStatus(product.quantity_limit || 0, product.stock_alert);
+    return (
+        <div>
+            <PageHeader
+                title="Products"
+                description="Manage your catalog and how products are organised."
+                actions={
+                    <>
+                        <DLinkButton href="/dashboard/products/import" variant="secondary" icon={CloudArrowUpIcon}>
+                            Import
+                        </DLinkButton>
+                        <DLinkButton href="/dashboard/products/new" icon={PlusIcon}>
+                            Add product
+                        </DLinkButton>
+                    </>
+                }
+            />
+            <ProductsTabs />
+
+            <Card className="overflow-hidden">
+                <Toolbar>
+                    <SearchInput value={search} onChange={setSearch} placeholder="Search by name, SKU or category…" className="sm:max-w-sm" />
+                    <div className="flex items-center gap-2">
+                        <Segmented<StockFilter>
+                            value={stockFilter}
+                            onChange={setStockFilter}
+                            options={[
+                                { value: "all", label: "All" },
+                                { value: "in", label: "In stock" },
+                                { value: "low", label: "Low" },
+                                { value: "out", label: "Out" },
+                            ]}
+                        />
+                        <DButton variant="ghost" onClick={fetchProducts} aria-label="Refresh" className="px-2">
+                            <ArrowPathIcon className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                        </DButton>
+                    </div>
+                </Toolbar>
+
+                {loading ? (
+                    <TableSkeleton rows={6} cols={5} />
+                ) : filtered.length === 0 ? (
+                    products.length === 0 ? (
+                        <EmptyState
+                            icon={ArchiveBoxIcon}
+                            title="Add your first product"
+                            description="Products you add here appear in your store and POS."
+                            action={
+                                <div className="flex gap-2">
+                                    <DLinkButton href="/dashboard/products/import" variant="secondary" icon={CloudArrowUpIcon}>
+                                        Import CSV
+                                    </DLinkButton>
+                                    <DLinkButton href="/dashboard/products/new" icon={PlusIcon}>
+                                        Add product
+                                    </DLinkButton>
+                                </div>
+                            }
+                        />
+                    ) : (
+                        <EmptyState
+                            icon={ArchiveBoxIcon}
+                            title="No products match"
+                            description="Try a different search or stock filter."
+                            action={
+                                <DButton
+                                    variant="secondary"
+                                    onClick={() => {
+                                        setSearch("");
+                                        setStockFilter("all");
+                                    }}
+                                >
+                                    Clear filters
+                                </DButton>
+                            }
+                        />
+                    )
+                ) : (
+                    <Table>
+                        <THead columns={["Product", "Category", { label: "Price", align: "right" }, "Stock", "SKU", { label: "", align: "right" }]} />
+                        <TBody>
+                            {filtered.map((product) => {
+                                const stock = getStockStatus(product.quantity_limit || 0, product.stock_alert);
                                 return (
-                                    <TableRow key={product.id} className="hover:bg-neutral-50/50 transition-colors group">
-                                        <TableCell>
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 bg-neutral-100 rounded-xl flex items-center justify-center overflow-hidden border border-neutral-200 shrink-0">
+                                    <TR key={product.id}>
+                                        <TD>
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
                                                     {product.images?.[0]?.url ? (
-                                                        <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover" />
+                                                        // eslint-disable-next-line @next/next/no-img-element
+                                                        <img src={product.images[0].url} alt="" className="h-full w-full object-cover" />
                                                     ) : (
-                                                        <ArchiveBoxIcon className="w-6 h-6 text-neutral-300" />
+                                                        <ArchiveBoxIcon className="h-5 w-5 text-zinc-300" />
                                                     )}
                                                 </div>
-                                                <div className="flex flex-col">
-                                                    <span className="font-black text-neutral-900 leading-tight">{product.name}</span>
-                                                    <span className="text-[10px] text-neutral-400 font-medium uppercase tracking-widest">{product.productType || "Simple"}</span>
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-medium text-zinc-900">{product.name}</p>
+                                                    <p className="text-xs text-zinc-500">{product.productType || "Simple"}</p>
                                                 </div>
                                             </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <span className="px-2 py-1 bg-neutral-100 text-neutral-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-neutral-200">
-                                                {product.category?.name || "Uncategorized"}
-                                            </span>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col">
-                                                <span className="font-black text-neutral-900">{new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(product.productPrice || 0)}</span>
-                                                <span className="text-[9px] text-neutral-400 font-medium line-through">{product.productCost && new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(product.productCost)}</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
+                                        </TD>
+                                        <TD className="text-zinc-600">{product.category?.name || <span className="text-zinc-400">Uncategorised</span>}</TD>
+                                        <TD align="right" className="whitespace-nowrap">
+                                            <p className="font-medium tabular-nums text-zinc-900">{formatMoney(product.productPrice)}</p>
+                                            {product.productCost ? <p className="text-xs tabular-nums text-zinc-400">Cost {formatMoney(product.productCost)}</p> : null}
+                                        </TD>
+                                        <TD>
                                             <div className="flex items-center gap-2">
-                                                <span className="font-bold text-neutral-700">{product.quantity_limit || 0}</span>
-                                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${stockStatus.color}`}>
-                                                    {stockStatus.label}
-                                                </span>
+                                                <span className="tabular-nums text-zinc-700">{product.quantity_limit || 0}</span>
+                                                <Badge tone={stock.tone}>{stock.label}</Badge>
                                             </div>
-                                        </TableCell>
-                                        <TableCell className="font-mono text-[10px] text-neutral-400">{product.sku || "N/A"}</TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <Link href={`/dashboard/products/${product.id}`}>
-                                                    <Button variant="light" size="sm" className="h-8 w-8 p-0 bg-neutral-100 text-neutral-600 hover:text-blue-600 hover:bg-blue-50 transition-all rounded-lg">
-                                                        <PencilSquareIcon className="w-4 h-4" />
-                                                    </Button>
-                                                </Link>
-                                                <Button
-                                                    onPress={() => handleDelete(product.id)}
-                                                    variant="light"
-                                                    size="sm"
-                                                    className="h-8 w-8 p-0 bg-neutral-100 text-red-400 hover:text-red-600 hover:bg-red-50 transition-all rounded-lg"
-                                                >
-                                                    <TrashIcon className="w-4 h-4" />
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
+                                        </TD>
+                                        <TD className="font-mono text-xs text-zinc-500">{product.sku || "—"}</TD>
+                                        <TD align="right">
+                                            <button
+                                                onClick={() => handleDelete(product.id)}
+                                                className="rounded-lg p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                                                aria-label={`Delete ${product.name}`}
+                                                title="Delete"
+                                            >
+                                                <TrashIcon className="h-4 w-4" />
+                                            </button>
+                                        </TD>
+                                    </TR>
                                 );
-                            })
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={6} className="h-64 text-center">
-                                    <div className="flex flex-col items-center justify-center gap-3">
-                                        <div className="p-4 bg-neutral-50 rounded-3xl">
-                                            <ArchiveBoxIcon className="w-10 h-10 text-neutral-300" />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="font-black text-neutral-900 tracking-tight">No products found</p>
-                                            <p className="text-xs text-neutral-400 font-medium">Start adding products to your store.</p>
-                                        </div>
-                                        <Link href="/dashboard/products/new" className="mt-2">
-                                            <Button size="sm" className="bg-blue-600 text-white font-black uppercase tracking-widest text-[10px] px-6">
-                                                Create Product
-                                            </Button>
-                                        </Link>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+                            })}
+                        </TBody>
+                    </Table>
+                )}
+                {!loading && filtered.length > 0 && (
+                    <div className="border-t border-zinc-100 px-4 py-3 text-sm text-zinc-500">
+                        Showing {filtered.length} of {products.length} products
+                    </div>
+                )}
+            </Card>
         </div>
     );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWhatsAppOverview } from "@/hooks/useWhatsApp";
-import { Button } from "@/components/ui";
+import { Card, CardHeader } from "@/components/dashboard/ui";
 import {
   ChatBubbleLeftRightIcon,
   PlusIcon,
@@ -30,7 +30,7 @@ export default function WhatsAppOverviewPage() {
 
   if (!businessId) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div>
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-center">
           <p className="text-yellow-800">Please set up your business first to use WhatsApp Commerce.</p>
         </div>
@@ -40,12 +40,12 @@ export default function WhatsAppOverviewPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto p-6">
+      <div>
         <div className="animate-pulse space-y-6">
-          <div className="h-8 bg-gray-200 rounded w-1/3"></div>
+          <div className="h-8 bg-zinc-200 rounded w-1/3"></div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-32 bg-gray-200 rounded-xl"></div>
+              <div key={i} className="h-32 bg-zinc-200 rounded-xl"></div>
             ))}
           </div>
         </div>
@@ -55,7 +55,7 @@ export default function WhatsAppOverviewPage() {
 
   if (error) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div>
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
           <p className="text-red-800">Failed to load WhatsApp overview. Please try again.</p>
         </div>
@@ -70,67 +70,50 @@ export default function WhatsAppOverviewPage() {
     revenue_today: 0,
   };
 
+  const actions = [
+    { href: "/dashboard/whatsapp/connect", icon: PlusIcon, title: overview?.is_connected ? "Manage numbers" : "Connect a number", desc: "Link your WhatsApp Business account" },
+    { href: "/dashboard/whatsapp/campaigns", icon: MegaphoneIcon, title: "New campaign", desc: "Broadcast to opted-in subscribers" },
+    { href: "/dashboard/whatsapp/conversations", icon: ListBulletIcon, title: "Conversations", desc: "Reply to shoppers and track orders" },
+    { href: "/dashboard/whatsapp/settings", icon: Cog6ToothIcon, title: "Settings", desc: "Greeting, payments and automation" },
+  ];
+
   return (
-    <div className="w-full max-w-7xl mx-auto pb-8 sm:pb-12 lg:pb-20 p-4 sm:p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">WhatsApp Commerce</h1>
-        <p className="text-gray-600">Manage your WhatsApp business integration and customer conversations</p>
+    <div className="space-y-6">
+      <ConnectionStatusCard connectedNumber={overview?.connected_number} isConnected={overview?.is_connected} />
+
+      <StatsCards stats={stats} />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {actions.map((a) => (
+          <Link
+            key={a.href}
+            href={a.href}
+            className="group flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:border-zinc-300"
+          >
+            <div className="rounded-lg bg-zinc-100 p-2 text-zinc-600 group-hover:bg-blue-50 group-hover:text-blue-600">
+              <a.icon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-zinc-900">{a.title}</p>
+              <p className="text-xs text-zinc-500">{a.desc}</p>
+            </div>
+          </Link>
+        ))}
       </div>
 
-      {/* Connection Status */}
-      <div className="mb-8">
-        <ConnectionStatusCard connectedNumber={overview?.connected_number} isConnected={overview?.is_connected} />
-      </div>
-
-      {/* Stats Cards */}
-      <div className="mb-6 sm:mb-8">
-        <StatsCards stats={stats} />
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 mb-6 sm:mb-8">
-        <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Link href="/dashboard/whatsapp/connect">
-            <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2">
-              <PlusIcon className="w-5 h-5" />
-              Connect Number
-            </Button>
-          </Link>
-          <Link href="/dashboard/whatsapp/campaigns">
-            <Button className="w-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2">
-              <MegaphoneIcon className="w-5 h-5" />
-              Create Campaign
-            </Button>
-          </Link>
-          <Link href="/dashboard/whatsapp/conversations">
-            <Button variant="bordered" className="w-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2">
-              <ListBulletIcon className="w-5 h-5" />
-              View Conversations
-            </Button>
-          </Link>
-          <Link href="/dashboard/whatsapp/settings">
-            <Button variant="bordered" className="w-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2">
-              <Cog6ToothIcon className="w-5 h-5" />
-              Settings
-            </Button>
-          </Link>
+      <Card className="overflow-hidden">
+        <CardHeader
+          title="Recent conversations"
+          actions={
+            <Link href="/dashboard/whatsapp/conversations" className="text-sm font-medium text-blue-600 hover:text-blue-700">
+              View all
+            </Link>
+          }
+        />
+        <div className="p-2 sm:p-4">
+          <RecentConversationsTable conversations={overview?.recent_conversations || []} />
         </div>
-      </div>
-
-      {/* Recent Conversations */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">Recent Conversations</h2>
-          <Link href="/dashboard/whatsapp/conversations">
-            <Button variant="light" size="sm" className="text-blue-600">
-              View All
-            </Button>
-          </Link>
-        </div>
-        <RecentConversationsTable conversations={overview?.recent_conversations || []} />
-      </div>
+      </Card>
     </div>
   );
 }

@@ -27,6 +27,32 @@ import { UserProfileDropdown } from "@/components/nav/UserProfileDropdown";
 import { addCustomDomainToNetlify, verifyNetlifyDomainStatus, removeCustomDomainFromNetlify } from "@/services/netlify";
 import { getSubdomainWithDomain, getSubdomainUrl, getMainDomain } from "@/utils/domain";
 import { SiteSwitcher } from "@/components/dashboard/SiteSwitcher";
+import { PageHeader, Card, CardHeader, CardBody, DButton, DLinkButton, Badge, EmptyState, inputClass } from "@/components/dashboard/ui";
+import { ArrowTopRightOnSquareIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
+
+const CopyValue: React.FC<{ label: string; value: string }> = ({ label, value }) => {
+    const [copied, setCopied] = React.useState(false);
+    return (
+        <div>
+            <p className="mb-1.5 text-xs font-medium text-zinc-500">{label}</p>
+            <button
+                type="button"
+                onClick={() => {
+                    navigator.clipboard.writeText(value);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-left font-mono text-sm text-zinc-900 hover:bg-zinc-100"
+            >
+                <span className="truncate">{value}</span>
+                <span className="flex shrink-0 items-center gap-1 font-sans text-xs text-zinc-500">
+                    <ClipboardDocumentIcon className="h-4 w-4" />
+                    {copied ? "Copied" : "Copy"}
+                </span>
+            </button>
+        </div>
+    );
+};
 
 export const DomainsPage = () => {
     const router = useRouter();
@@ -191,8 +217,8 @@ export const DomainsPage = () => {
 
     if (authLoading || loading) {
         return (
-            <div className="flex items-center justify-center h-screen">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
+            <div className="flex min-h-[60vh] items-center justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></div>
             </div>
         );
     }
@@ -203,298 +229,172 @@ export const DomainsPage = () => {
     const pages = siteData ? Object.keys(siteData.pages || {}) : [];
 
     return (
-        <div className="py-4 max-w-7xl mx-auto space-y-8">
-            {/* Header with Site Switcher */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-8">
-                <div className="flex items-center gap-4">
-                    <Link href="/dashboard" className="text-neutral-400 hover:text-neutral-900 transition-colors">
-                        <ArrowLeftIcon className="w-6 h-6" />
-                    </Link>
-                    <div>
-                        <h1 className="text-3xl font-black text-neutral-900 tracking-tight">Domain Management</h1>
-                        <p className="text-sm text-neutral-400 font-medium">Manage domains, editor, and pages for your storefronts.</p>
-                    </div>
-                </div>
-                {allSites.length > 0 && (
-                    <div className="w-full lg:w-80">
-                        <SiteSwitcher
-                            sites={allSites}
-                            activeSite={activeSite}
-                            onSelect={handleSiteSelect}
-                            onCreateNew={() => router.push("/dashboard")}
-                            canCreate={true}
-                            maxSites={10}
-                            onUpgrade={() => router.push('/dashboard/settings?tab=billing')}
-                        />
-                    </div>
-                )}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Main Content - Domain & Editor */}
-                <div className="lg:col-span-2 space-y-6">
-
-                    {/* Website Editor Card */}
-                    {siteData && (
-                        <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
-                            <div className="p-6 border-b border-neutral-50 flex items-center gap-4">
-                                <div className="bg-blue-50 rounded-xl p-2.5">
-                                    <PencilIcon className="w-6 h-6 text-blue-600" />
-                                </div>
-                                <div>
-                                    <h2 className="text-xl font-black text-neutral-900 tracking-tighter">Website Editor</h2>
-                                    <p className="text-sm text-neutral-500 font-medium">Visual drag-and-drop editor</p>
-                                </div>
-                            </div>
-
-                            <div className="p-6">
-                                <div className="bg-neutral-50 rounded-2xl border border-neutral-100 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-                                    <div>
-                                        <h3 className="text-lg font-black text-neutral-900 tracking-tight">{siteData.companyName}</h3>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                                            <p className="text-sm text-neutral-500 font-mono font-medium">{getSubdomainWithDomain(siteData.subdomain)}</p>
-                                        </div>
-                                    </div>
-                                    <Link href={`/editor?subdomain=${siteData.subdomain}`} className="w-full sm:w-auto">
-                                        <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 font-black uppercase tracking-widest text-xs py-5 px-6 shadow-lg shadow-blue-100">
-                                            <PencilIcon className="w-4 h-4" />
-                                            Edit Site
-                                        </Button>
-                                    </Link>
-                                </div>
-                            </div>
+        <div>
+            <PageHeader
+                title="Domains"
+                description="Your store's web address, custom domain and classic editor pages."
+                actions={
+                    allSites.length > 0 ? (
+                        <div className="w-full sm:w-72">
+                            <SiteSwitcher
+                                sites={allSites}
+                                activeSite={activeSite}
+                                onSelect={handleSiteSelect}
+                                onCreateNew={() => router.push("/dashboard")}
+                                canCreate={true}
+                                maxSites={10}
+                                onUpgrade={() => router.push('/dashboard/settings?tab=billing')}
+                            />
                         </div>
-                    )}
+                    ) : undefined
+                }
+            />
 
-                    {/* Pages Management Card */}
-                    {siteData && (
-                        <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
-                            <div className="p-6 border-b border-neutral-50 flex items-center gap-4">
-                                <div className="bg-purple-50 rounded-xl p-2.5">
-                                    <DocumentTextIcon className="w-6 h-6 text-purple-600" />
-                                </div>
-                                <div>
-                                    <h2 className="text-xl font-black text-neutral-900 tracking-tighter">Site Pages</h2>
-                                    <p className="text-sm text-neutral-500 font-medium">Quickly jump to any page</p>
-                                </div>
-                            </div>
-
-                            <div className="p-6">
-                                {pages.length > 0 ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        {pages.map((pageName) => (
-                                            <Link
-                                                key={pageName}
-                                                href={`/editor?subdomain=${siteData.subdomain}&page=${pageName}`}
-                                                className="flex items-center justify-between p-4 border border-neutral-100 rounded-xl hover:border-purple-200 hover:bg-purple-50/30 transition-all group"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <div className="bg-neutral-50 group-hover:bg-white p-2 rounded-lg transition-colors">
-                                                        <DocumentTextIcon className="w-5 h-5 text-neutral-400 group-hover:text-purple-500" />
-                                                    </div>
-                                                    <span className="font-bold text-neutral-700 capitalize text-sm tracking-tight">
-                                                        {pageName.replace(/-/g, " ")}
-                                                    </span>
-                                                </div>
-                                                <ArrowRightIcon className="w-4 h-4 text-neutral-300 group-hover:text-purple-400 translate-x-0 group-hover:translate-x-1 transition-transform" />
-                                            </Link>
-                                        ))}
+            {!siteData ? (
+                <Card>
+                    <EmptyState
+                        icon={GlobeAltIcon}
+                        title="No storefront yet"
+                        description="Create a storefront first, then you can connect your own domain."
+                        action={<DLinkButton href="/dashboard">Go to Home</DLinkButton>}
+                    />
+                </Card>
+            ) : (
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+                <div className="space-y-6 lg:col-span-2">
+                    {/* Custom domain */}
+                    <Card>
+                        <CardHeader
+                            title="Custom domain"
+                            description="Use your own domain, like mystore.com. SSL is included."
+                            icon={ShieldCheckIcon}
+                            actions={
+                                hasDomain ? (
+                                    isVerified ? (
+                                        <Badge tone="green" dot>Verified</Badge>
+                                    ) : (
+                                        <Badge tone="amber" dot>Pending DNS</Badge>
+                                    )
+                                ) : undefined
+                            }
+                        />
+                        {!hasDomain ? (
+                            <CardBody>
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        handleAddDomain();
+                                    }}
+                                    className="flex flex-col gap-2 sm:flex-row"
+                                >
+                                    <div className="relative flex-1">
+                                        <GlobeAltIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                                        <input
+                                            name="domain"
+                                            placeholder="yourdomain.com"
+                                            value={domainInput}
+                                            onChange={(e) => setDomainInput(e.target.value.toLowerCase())}
+                                            className={`${inputClass} pl-9`}
+                                            aria-label="Domain"
+                                        />
                                     </div>
-                                ) : (
-                                    <div className="text-center py-10">
-                                        <p className="text-neutral-400 font-medium italic">No pages available.</p>
+                                    <DButton type="submit" loading={saving}>
+                                        Connect domain
+                                    </DButton>
+                                </form>
+                            </CardBody>
+                        ) : (
+                            <>
+                                <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-lg font-semibold text-zinc-900">{siteData.customDomain}</p>
+                                        <p className="text-xs text-zinc-500">
+                                            Last checked:{" "}
+                                            {siteData.domainVerification?.lastChecked
+                                                ? new Date(siteData.domainVerification.lastChecked as any).toLocaleTimeString()
+                                                : "never"}
+                                        </p>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <DButton variant="secondary" icon={ArrowPathIcon} loading={verifying} onClick={() => checkStatus(siteData.customDomain!)}>
+                                            Check status
+                                        </DButton>
+                                        <DButton variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={handleRemoveDomain} disabled={saving}>
+                                            Remove
+                                        </DButton>
+                                    </div>
+                                </CardBody>
+                                <div className="border-t border-zinc-100 px-5 py-4">
+                                    <p className="mb-1 text-sm font-medium text-zinc-900">DNS records</p>
+                                    <p className="mb-4 text-sm text-zinc-500">Add these records at your domain provider so the domain points to your store.</p>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <CopyValue label="CNAME (root / @)" value="storefronte.netlify.app" />
+                                        <CopyValue label="CNAME (www)" value="storefronte.netlify.app" />
+                                    </div>
+                                </div>
+                                {isVerified && (
+                                    <div className="flex items-center justify-between gap-4 border-t border-zinc-100 bg-emerald-50/60 px-5 py-4">
+                                        <p className="flex items-center gap-2 text-sm text-emerald-800">
+                                            <CheckCircleIcon className="h-5 w-5" /> Your domain is live and served over HTTPS.
+                                        </p>
+                                        <DLinkButton href={`https://${siteData.customDomain}`} external variant="secondary" icon={ArrowTopRightOnSquareIcon}>
+                                            Visit
+                                        </DLinkButton>
                                     </div>
                                 )}
-                            </div>
-                        </div>
-                    )}
+                            </>
+                        )}
+                    </Card>
 
-                    {/* Custom Domain Card */}
-                    <div className="bg-white rounded-[32px] border border-neutral-100 shadow-xl shadow-neutral-100/50 overflow-hidden">
-                {!hasDomain ? (
-                    // Empty State - Add Domain Form
-                    <div className="p-10 text-center space-y-8">
-                        <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto">
-                            <GlobeAltIcon className="w-10 h-10 text-blue-600" />
-                        </div>
-                        <div className="space-y-2 max-w-md mx-auto">
-                            <h2 className="text-2xl font-black text-neutral-900">Add your custom domain</h2>
-                            <p className="text-neutral-500 font-medium text-sm">
-                                Enter your domain name below (e.g. mystore.com) to start the connection process.
-                            </p>
-                        </div>
-
-                        <div className="max-w-md mx-auto space-y-4">
-                            <div className="relative">
-                                <GlobeAltIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-                                <Input
-                                    name="domain"
-                                    placeholder="yourdomain.com"
-                                    value={domainInput}
-                                    onChange={(e) => setDomainInput(e.target.value.toLowerCase())}
-                                    className="pl-12 h-14 rounded-2xl border-neutral-200 text-lg font-bold"
-                                />
-                            </div>
-                            <Button
-                                onPress={handleAddDomain}
-                                loading={saving}
-                                className="w-full h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-blue-200"
-                            >
-                                Connect Domain
-                            </Button>
-                        </div>
-
-                        <div className="pt-8 border-t border-neutral-100">
-                            <p className="text-xs text-neutral-400 font-medium flex items-center justify-center gap-2">
-                                <ShieldCheckIcon className="w-4 h-4" />
-                                SSL Certificate included automatically
-                            </p>
-                        </div>
-                    </div>
-                ) : (
-                    // Connected State
-                    <div className="divide-y divide-neutral-100">
-                        {/* Status Header */}
-                        <div className="p-8 md:p-10 bg-neutral-50/50">
-                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                                <div className="space-y-1">
-                                    <h2 className="text-2xl font-black text-neutral-900">{siteData.customDomain}</h2>
-                                    <div className="flex items-center gap-2">
-                                        {isVerified ? (
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-black uppercase tracking-widest border border-green-200">
-                                                <CheckCircleIcon className="w-4 h-4" /> Verified
-                                            </span>
-                                        ) : (
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-black uppercase tracking-widest border border-amber-200">
-                                                <InformationCircleIcon className="w-4 h-4" /> Pending Configuration
-                                            </span>
-                                        )}
-                                        <span className="text-xs text-neutral-400 font-mono">
-                                            Last checked: {siteData.domainVerification?.lastChecked ? new Date(siteData.domainVerification.lastChecked as any).toLocaleTimeString() : 'Never'}
+                    {/* Classic editor pages */}
+                    <Card>
+                        <CardHeader
+                            title="Classic editor"
+                            description="Edit the pages generated by the setup wizard."
+                            icon={PencilIcon}
+                            actions={
+                                <DLinkButton href={`/editor?subdomain=${siteData.subdomain}`} variant="secondary" icon={PencilIcon}>
+                                    Open editor
+                                </DLinkButton>
+                            }
+                        />
+                        {pages.length > 0 ? (
+                            <div className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
+                                {pages.map((pageName) => (
+                                    <Link
+                                        key={pageName}
+                                        href={`/editor?subdomain=${siteData.subdomain}&page=${pageName}`}
+                                        className="group flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-2.5 text-sm hover:border-zinc-300 hover:bg-zinc-50"
+                                    >
+                                        <span className="flex items-center gap-2.5 font-medium capitalize text-zinc-700">
+                                            <DocumentTextIcon className="h-4 w-4 text-zinc-400" />
+                                            {pageName.replace(/-/g, " ")}
                                         </span>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <Button
-                                        variant="light"
-                                        onPress={() => checkStatus(siteData.customDomain!)}
-                                        loading={verifying}
-                                        className="h-10 px-4 bg-white border border-neutral-200 text-neutral-600 font-bold rounded-xl"
-                                    >
-                                        <ArrowPathIcon className="w-4 h-4 mr-2" />
-                                        Refresh Status
-                                    </Button>
-                                    <Button
-                                        variant="light"
-                                        onPress={handleRemoveDomain}
-                                        className="h-10 px-4 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100"
-                                    >
-                                        Remove
-                                    </Button>
-                                </div>
+                                        <ArrowRightIcon className="h-4 w-4 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-500" />
+                                    </Link>
+                                ))}
                             </div>
-                        </div>
-
-                        {/* Persistent DNS Configuration Card */}
-                        <div className="p-8 md:p-10 border-b border-neutral-100 bg-white">
-                            <div className="flex items-start gap-4 mb-6">
-                                <div className="p-3 bg-blue-50 rounded-xl text-blue-600">
-                                    <GlobeAltIcon className="w-6 h-6" />
-                                </div>
-                                <div>
-                                    <h3 className="font-bold text-neutral-900 text-lg">DNS Configuration</h3>
-                                    <p className="text-sm text-neutral-500 max-w-lg">
-                                        Use these settings to point the domain to your store. These records are required for the connection to work.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="grid md:grid-cols-2 gap-6">
-                                <div className="space-y-3">
-                                    <h4 className="text-xs font-black text-neutral-400 uppercase tracking-widest">CNAME Record (Root/@)</h4>
-                                    <div className="p-4 bg-neutral-900 rounded-2xl text-white font-mono text-sm flex items-center justify-between group cursor-pointer" onClick={() => navigator.clipboard.writeText("storefronte.netlify.app")}>
-                                        <span>storefronte.netlify.app</span>
-                                        <span className="text-neutral-500 text-xs group-hover:text-white transition-colors">Copy</span>
-                                    </div>
-                                </div>
-                                <div className="space-y-3">
-                                    <h4 className="text-xs font-black text-neutral-400 uppercase tracking-widest">CNAME Record (www)</h4>
-                                    <div className="p-4 bg-neutral-900 rounded-2xl text-white font-mono text-sm flex items-center justify-between group cursor-pointer" onClick={() => navigator.clipboard.writeText("storefronte.netlify.app")}>
-                                        <span>storefronte.netlify.app</span>
-                                        <span className="text-neutral-500 text-xs group-hover:text-white transition-colors">Copy</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* DNS Instructions (Legacy block removed as it is replaced by persistent block above) */}
-
-                        {/* Verified Success State */}
-                        {isVerified && (
-                            <div className="p-8 md:p-10 flex flex-col items-center justify-center text-center space-y-4">
-                                <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center">
-                                    <SparklesIcon className="w-8 h-8 text-green-600" />
-                                </div>
-                                <div>
-                                    <h3 className="text-xl font-black text-neutral-900">You're all set!</h3>
-                                    <p className="text-neutral-500 font-medium max-w-md mx-auto mt-2">
-                                        Your domain is active and serving traffic securely via HTTPS.
-                                    </p>
-                                </div>
-                                <a
-                                    href={`https://${siteData.customDomain}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-2 text-blue-600 font-bold hover:underline mt-4"
-                                >
-                                    Visit Website
-                                    <ArrowLeftIcon className="w-4 h-4 rotate-180" />
-                                </a>
-                            </div>
+                        ) : (
+                            <p className="px-5 py-6 text-sm text-zinc-500">No pages yet.</p>
                         )}
-                    </div>
-                )}
-                    </div>
-
-                    {/* Sidebar */}
-                    <div className="space-y-6">
-                        {/* Live Status Card */}
-                        {siteData && (
-                            <div className="bg-neutral-900 rounded-3xl shadow-2xl p-6 text-white overflow-hidden relative border border-white/5">
-                                <div className="relative z-10">
-                                    <div className="flex items-center gap-3 mb-6">
-                                        <div className="bg-white/10 rounded-xl p-2">
-                                            <GlobeAltIcon className="w-5 h-5 text-blue-400" />
-                                        </div>
-                                        <h2 className="text-lg font-black tracking-tighter uppercase text-blue-400 tracking-widest text-xs">Live Status</h2>
-                                    </div>
-
-                                    <div className="space-y-6">
-                                        <div className="space-y-1">
-                                            <p className="text-[10px] uppercase font-black text-white/40 tracking-widest">Public Address</p>
-                                            <p className="text-sm font-bold text-white font-mono truncate bg-white/5 p-2 rounded-lg">
-                                                {siteData.subdomain}.{getMainDomain()}
-                                            </p>
-                                        </div>
-
-                                        <a
-                                            href={getSubdomainUrl(siteData.subdomain)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex items-center justify-center gap-3 w-full py-4 px-6 bg-blue-600 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40"
-                                        >
-                                            Visit My Store
-                                            <ArrowRightIcon className="w-4 h-4" />
-                                        </a>
-                                    </div>
-                                </div>
-                                <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-blue-600/20 blur-3xl rounded-full"></div>
-                            </div>
-                        )}
-                    </div>
+                    </Card>
                 </div>
+
+                {/* Address */}
+                <Card>
+                    <CardHeader title="Store address" icon={GlobeAltIcon} actions={<Badge tone="green" dot>Live</Badge>} />
+                    <CardBody className="space-y-4">
+                        <div>
+                            <p className="font-medium text-zinc-900">{siteData.companyName}</p>
+                            <p className="mt-0.5 truncate font-mono text-xs text-zinc-500">{getSubdomainWithDomain(siteData.subdomain)}</p>
+                        </div>
+                        <DLinkButton href={getSubdomainUrl(siteData.subdomain)} external variant="secondary" icon={ArrowTopRightOnSquareIcon} className="w-full">
+                            Visit store
+                        </DLinkButton>
+                    </CardBody>
+                </Card>
             </div>
+            )}
         </div>
     );
 };

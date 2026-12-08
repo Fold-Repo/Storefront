@@ -2,24 +2,32 @@
 
 import React, { useState, useEffect } from "react";
 import { ecommerceApi } from "@/services/ecommerceApi";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui/form";
 import PopupModal from "@/components/ui/PopupModal";
+import {
+    PageHeader,
+    Card,
+    Toolbar,
+    SearchInput,
+    DButton,
+    Table,
+    THead,
+    TBody,
+    TR,
+    TD,
+    TableSkeleton,
+    EmptyState,
+    Badge,
+    Field,
+    statusTone,
+    selectClass,
+    inputClass,
+    formatMoney,
+    formatDate,
+} from "@/components/dashboard/ui";
 import { useToast } from "@/hooks/useToast";
 import {
-    MagnifyingGlassIcon,
     FunnelIcon,
     ArrowPathIcon,
-    EyeIcon,
-    PencilIcon,
     TruckIcon,
     ShoppingCartIcon,
 } from "@heroicons/react/24/outline";
@@ -28,6 +36,7 @@ export default function SalesPage() {
     const [sales, setSales] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
     const { showError, showSuccess } = useToast();
 
     // Logistics Modal State
@@ -77,180 +86,147 @@ export default function SalesPage() {
         }
     };
 
-    const getStatusColor = (status: string) => {
-        switch (status?.toLowerCase()) {
-            case "completed":
-            case "final":
-                return "bg-green-100 text-green-700 border-green-200";
-            case "pending":
-                return "bg-amber-100 text-amber-700 border-amber-200";
-            case "cancelled":
-                return "bg-red-100 text-red-700 border-red-200";
-            default:
-                return "bg-neutral-100 text-neutral-600 border-neutral-200";
-        }
-    };
+    const statuses = Array.from(new Set(sales.map((s) => String(s.status || "Pending")))).sort();
+    const q = search.trim().toLowerCase();
+    const filtered = sales.filter((sale) => {
+        if (statusFilter !== "all" && String(sale.status || "Pending") !== statusFilter) return false;
+        if (!q) return true;
+        return [sale.id, sale.invoice_no, sale.customer?.name, sale.customer?.email, sale.courier, sale.tracking_number]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(q));
+    });
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="relative flex-1 max-w-md">
-                    <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-                    <input
-                        type="text"
-                        placeholder="Search orders..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 bg-white border border-neutral-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-medium"
-                    />
-                </div>
-                <div className="flex items-center gap-3">
-                    <Button variant="light" size="sm" className="bg-white border-neutral-200 text-neutral-600 gap-2 h-11 px-5 rounded-2xl font-bold">
-                        <FunnelIcon className="w-4 h-4" />
-                        Filter
-                    </Button>
-                    <Button onPress={fetchSales} variant="light" size="sm" className="bg-white border-neutral-200 text-neutral-600 h-11 w-11 p-0 rounded-2xl">
-                        <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
-                    </Button>
-                </div>
-            </div>
+        <div>
+            <PageHeader
+                title="Orders"
+                description="Track orders from your store and add shipping details."
+                actions={
+                    <DButton variant="secondary" icon={ArrowPathIcon} onClick={fetchSales} disabled={loading}>
+                        Refresh
+                    </DButton>
+                }
+            />
 
-            <div className="bg-white rounded-3xl border border-neutral-200 shadow-sm overflow-hidden">
-                <Table>
-                    <TableHeader className="bg-neutral-50/50">
-                        <TableRow>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Order ID</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Date</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Customer</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Total</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Logistics</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px]">Status</TableHead>
-                            <TableHead className="font-black uppercase tracking-widest text-[10px] text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            Array.from({ length: 5 }).map((_, i) => (
-                                <TableRow key={i}>
-                                    {Array.from({ length: 7 }).map((_, j) => (
-                                        <TableCell key={j}>
-                                            <div className="h-4 bg-neutral-100 rounded-lg animate-pulse"></div>
-                                        </TableCell>
-                                    ))}
-                                </TableRow>
-                            ))
-                        ) : sales.length > 0 ? (
-                            sales.map((sale) => (
-                                <TableRow key={sale.id} className="hover:bg-neutral-50/50 transition-colors group">
-                                    <TableCell className="font-mono font-bold text-neutral-400">#{sale.id || sale.invoice_no}</TableCell>
-                                    <TableCell className="font-bold text-neutral-600">{new Date(sale.created_at || sale.transaction_date).toLocaleDateString()}</TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-col">
-                                            <span className="font-black text-neutral-900 leading-tight">{sale.customer?.name || "Guest"}</span>
-                                            <span className="text-[10px] text-neutral-400 font-medium">{sale.customer?.email || "No email"}</span>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="font-black text-neutral-900">
-                                        {new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(sale.final_total || 0)}
-                                    </TableCell>
-                                    <TableCell>
+            <Card className="overflow-hidden">
+                <Toolbar>
+                    <SearchInput value={search} onChange={setSearch} placeholder="Search by order, customer or tracking…" className="sm:max-w-sm" />
+                    <div className="flex items-center gap-2">
+                        <FunnelIcon className="h-4 w-4 text-zinc-400" />
+                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectClass} aria-label="Filter by status">
+                            <option value="all">All statuses</option>
+                            {statuses.map((s) => (
+                                <option key={s} value={s}>
+                                    {s}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                </Toolbar>
+
+                {loading ? (
+                    <TableSkeleton rows={6} cols={6} />
+                ) : filtered.length === 0 ? (
+                    <EmptyState
+                        icon={ShoppingCartIcon}
+                        title={sales.length === 0 ? "No orders yet" : "No orders match your search"}
+                        description={sales.length === 0 ? "When shoppers buy from your store, their orders will appear here." : "Try a different search or status."}
+                        action={
+                            sales.length > 0 ? (
+                                <DButton
+                                    variant="secondary"
+                                    onClick={() => {
+                                        setSearch("");
+                                        setStatusFilter("all");
+                                    }}
+                                >
+                                    Clear filters
+                                </DButton>
+                            ) : undefined
+                        }
+                    />
+                ) : (
+                    <Table>
+                        <THead columns={["Order", "Date", "Customer", { label: "Total", align: "right" }, "Shipping", "Status", { label: "", align: "right" }]} />
+                        <TBody>
+                            {filtered.map((sale) => (
+                                <TR key={sale.id ?? sale.invoice_no}>
+                                    <TD className="font-mono text-xs text-zinc-500">#{sale.invoice_no || sale.id}</TD>
+                                    <TD className="whitespace-nowrap">{formatDate(sale.created_at || sale.transaction_date)}</TD>
+                                    <TD>
+                                        <p className="font-medium text-zinc-900">{sale.customer?.name || "Guest"}</p>
+                                        <p className="text-xs text-zinc-500">{sale.customer?.email || "No email"}</p>
+                                    </TD>
+                                    <TD align="right" className="font-medium tabular-nums text-zinc-900">
+                                        {formatMoney(sale.final_total)}
+                                    </TD>
+                                    <TD>
                                         {sale.courier ? (
-                                            <div className="flex flex-col">
-                                                <span className="text-[10px] font-black uppercase text-blue-600">{sale.courier}</span>
-                                                <span className="text-[9px] text-neutral-400 font-mono">{sale.tracking_number}</span>
+                                            <div>
+                                                <p className="text-zinc-900">{sale.courier}</p>
+                                                <p className="font-mono text-xs text-zinc-500">{sale.tracking_number}</p>
                                             </div>
                                         ) : (
-                                            <span className="text-[10px] font-black uppercase text-neutral-300">Pending</span>
+                                            <span className="text-zinc-400">Not shipped</span>
                                         )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border ${getStatusColor(sale.status)}`}>
-                                            {sale.status || "Pending"}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <Button
-                                                variant="light"
-                                                size="sm"
-                                                onPress={() => handleUpdateLogistics(sale)}
-                                                className="h-8 w-8 p-0 bg-neutral-100 text-neutral-600 hover:text-blue-600 hover:bg-blue-50 transition-all rounded-lg"
-                                            >
-                                                <TruckIcon className="w-4 h-4" />
-                                            </Button>
-                                            <Button variant="light" size="sm" className="h-8 w-8 p-0 bg-neutral-100 text-neutral-600 hover:text-blue-600 hover:bg-blue-50 transition-all rounded-lg">
-                                                <EyeIcon className="w-4 h-4" />
-                                            </Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={7} className="h-64 text-center">
-                                    <div className="flex flex-col items-center justify-center gap-3">
-                                        <div className="p-4 bg-neutral-50 rounded-3xl">
-                                            <ShoppingCartIcon className="w-10 h-10 text-neutral-300" />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="font-black text-neutral-900 tracking-tight">No orders found</p>
-                                            <p className="text-xs text-neutral-400 font-medium">When you have sales, they'll appear here.</p>
-                                        </div>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+                                    </TD>
+                                    <TD>
+                                        <Badge tone={statusTone(sale.status)}>{sale.status || "Pending"}</Badge>
+                                    </TD>
+                                    <TD align="right">
+                                        <DButton variant="ghost" icon={TruckIcon} onClick={() => handleUpdateLogistics(sale)} className="px-2.5 py-1.5">
+                                            {sale.courier ? "Edit shipping" : "Add shipping"}
+                                        </DButton>
+                                    </TD>
+                                </TR>
+                            ))}
+                        </TBody>
+                    </Table>
+                )}
+                {!loading && filtered.length > 0 && (
+                    <div className="border-t border-zinc-100 px-4 py-3 text-sm text-zinc-500">
+                        Showing {filtered.length} of {sales.length} orders
+                    </div>
+                )}
+            </Card>
 
             {/* Logistics Modal */}
             <PopupModal
                 isOpen={isLogisticsModalOpen}
                 onClose={() => setIsLogisticsModalOpen(false)}
-                title="Update Logistics"
-                description={`Order #${selectedSale?.id || selectedSale?.invoice_no}`}
+                title="Shipping details"
+                description={`Order #${selectedSale?.invoice_no || selectedSale?.id}`}
                 icon={<TruckIcon className="w-5 h-5 text-blue-600" />}
                 footer={
-                    <div className="flex items-center justify-end gap-3 w-full">
-                        <Button
-                            variant="light"
-                            onPress={() => setIsLogisticsModalOpen(false)}
-                            className="rounded-xl font-bold text-neutral-500"
-                        >
+                    <div className="flex w-full items-center justify-end gap-2">
+                        <DButton variant="secondary" onClick={() => setIsLogisticsModalOpen(false)}>
                             Cancel
-                        </Button>
-                        <Button
-                            onPress={saveLogistics}
-                            loading={savingLogistics}
-                            className="bg-blue-600 text-white rounded-xl font-black uppercase tracking-widest text-[10px] px-6"
-                        >
-                            Save Details
-                        </Button>
+                        </DButton>
+                        <DButton onClick={saveLogistics} loading={savingLogistics}>
+                            Save shipping details
+                        </DButton>
                     </div>
                 }
             >
-                <div className="p-6 space-y-6">
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Courier Name</label>
-                        <Input
+                <div className="space-y-4 p-6">
+                    <Field label="Courier">
+                        <input
                             name="courier"
-                            placeholder="e.g. FedEx, DHL, GIG"
+                            placeholder="e.g. DHL, GIG Logistics"
                             value={logisticsData.courier}
-                            onChange={(e) => setLogisticsData(prev => ({ ...prev, courier: e.target.value }))}
-                            className="rounded-2xl border-neutral-200"
+                            onChange={(e) => setLogisticsData((prev) => ({ ...prev, courier: e.target.value }))}
+                            className={inputClass}
                         />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Tracking Number</label>
-                        <Input
+                    </Field>
+                    <Field label="Tracking number">
+                        <input
                             name="tracking_number"
                             placeholder="e.g. TRK-92837482"
                             value={logisticsData.tracking_number}
-                            onChange={(e) => setLogisticsData(prev => ({ ...prev, tracking_number: e.target.value }))}
-                            className="rounded-2xl border-neutral-200"
+                            onChange={(e) => setLogisticsData((prev) => ({ ...prev, tracking_number: e.target.value }))}
+                            className={inputClass}
                         />
-                    </div>
+                    </Field>
                 </div>
             </PopupModal>
         </div>

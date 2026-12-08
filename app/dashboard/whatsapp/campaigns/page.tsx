@@ -7,6 +7,7 @@ import { useCampaigns } from "@/hooks";
 import { useCreateCampaign, useRunCampaign } from "@/hooks/useWhatsApp";
 import type { MarketingCampaign } from "@/types/whatsapp";
 import { Button, Input, TextArea } from "@/components/ui";
+import { Card, DButton, EmptyState, Badge, statusTone } from "@/components/dashboard/ui";
 import { useToast } from "@/hooks";
 import {
   ArrowLeftIcon,
@@ -112,99 +113,79 @@ export default function WhatsAppCampaignsPage() {
       case 'failed':
         return 'bg-red-100 text-red-800';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-zinc-100 text-zinc-800';
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto pb-20">
-      {/* Header */}
-      <div className="mb-8">
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4"
-        >
-          <ArrowLeftIcon className="w-5 h-5" />
-          Back
-        </button>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Marketing Campaigns</h1>
-            <p className="text-gray-600">Create and manage WhatsApp marketing campaigns</p>
-          </div>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
-          >
-            <PlusIcon className="w-5 h-5" />
-            Create Campaign
-          </Button>
-        </div>
+    <div>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-zinc-500">Create broadcasts to your subscribers and track delivery.</p>
+        <DButton icon={PlusIcon} onClick={() => setShowCreateModal(true)}>
+          New campaign
+        </DButton>
       </div>
 
       {/* Campaigns List */}
       {loading ? (
         <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-gray-500 mt-2">Loading campaigns...</p>
+          <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></div>
+          <p className="mt-2 text-sm text-zinc-500">Loading campaigns…</p>
         </div>
       ) : campaigns.length === 0 ? (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
-          <MegaphoneIcon className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">No campaigns yet</h3>
-          <p className="text-gray-500 mb-6">Create your first WhatsApp marketing campaign</p>
-          <Button
-            onClick={() => setShowCreateModal(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-          >
-            Create Campaign
-          </Button>
-        </div>
+        <Card>
+          <EmptyState
+            icon={MegaphoneIcon}
+            title="No campaigns yet"
+            description="Send your first WhatsApp broadcast to your opted-in subscribers."
+            action={<DButton icon={PlusIcon} onClick={() => setShowCreateModal(true)}>New campaign</DButton>}
+          />
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-4">
           {campaigns.map((campaign) => (
             <div
               key={campaign.id}
-              className="bg-white rounded-xl shadow-sm border border-gray-200 p-6"
+              className="rounded-xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
             >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">{campaign.name}</h3>
-                  <p className="text-sm text-gray-600 mb-3 whitespace-pre-wrap">
+                  <h3 className="mb-1 text-base font-semibold text-zinc-900">{campaign.name}</h3>
+                  <p className="text-sm text-zinc-600 mb-3 whitespace-pre-wrap">
                     {campaign.description || campaign.template_name || "No description"}
                   </p>
                   {campaign.template_components && campaign.template_components.length > 0 && (
-                    <div className="text-sm text-gray-500">
+                    <div className="text-sm text-zinc-500">
                       Template: {campaign.template_name}
                     </div>
                   )}
                 </div>
-                <span className={`px-3 py-1 text-xs font-semibold rounded-full ${getStatusColor(campaign.status)}`}>
+                <Badge tone={statusTone(campaign.status)} className="capitalize">
                   {campaign.status}
-                </span>
+                </Badge>
               </div>
 
-              <div className="grid grid-cols-4 gap-4 mb-4 p-4 bg-gray-50 rounded-lg">
+              <div className="mb-4 grid grid-cols-2 gap-4 rounded-lg bg-zinc-50 p-4 sm:grid-cols-4">
                 <div>
-                  <p className="text-xs text-gray-500 mb-1">Sent</p>
-                  <p className="text-lg font-semibold text-gray-900">{campaign.sent_count || 0}</p>
+                  <p className="text-xs text-zinc-500 mb-1">Sent</p>
+                  <p className="text-lg font-semibold text-zinc-900">{campaign.sent_count || 0}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 mb-1">Delivered</p>
+                  <p className="text-xs text-zinc-500 mb-1">Delivered</p>
                   <p className="text-lg font-semibold text-green-600">{campaign.delivered_count || 0}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 mb-1">Failed</p>
+                  <p className="text-xs text-zinc-500 mb-1">Failed</p>
                   <p className="text-lg font-semibold text-red-600">{campaign.failed_count || 0}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 mb-1">Target</p>
+                  <p className="text-xs text-zinc-500 mb-1">Target</p>
                   <p className="text-lg font-semibold text-blue-600">{campaign.target_count || 0}</p>
                 </div>
               </div>
 
               <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-500">
+                <div className="text-sm text-zinc-500">
                   Created {new Date(campaign.created_at).toLocaleDateString()}
                   {campaign.scheduled_at && (
                     <span className="ml-4">
@@ -214,14 +195,13 @@ export default function WhatsAppCampaignsPage() {
                   )}
                 </div>
                 {(campaign.status === 'draft' || campaign.status === 'scheduled' || campaign.status === 'paused') && (
-                  <Button
+                  <DButton
+                    icon={PlayIcon}
                     onClick={() => handleRunCampaign(String(campaign.id))}
-                    className="bg-green-600 hover:bg-green-700 text-white flex items-center gap-2"
                     loading={running === String(campaign.id)}
                   >
-                    <PlayIcon className="w-4 h-4" />
-                    {campaign.status === 'paused' ? 'Resume' : 'Run Now'}
-                  </Button>
+                    {campaign.status === 'paused' ? 'Resume' : 'Run now'}
+                  </DButton>
                 )}
               </div>
             </div>
@@ -231,13 +211,13 @@ export default function WhatsAppCampaignsPage() {
 
       {/* Create Campaign Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 backdrop-blur-[1px]">
           <div className="bg-white rounded-xl shadow-xl p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Create Campaign</h2>
+            <h2 className="text-xl font-bold text-zinc-900 mb-4">Create Campaign</h2>
             <form onSubmit={handleCreateCampaign}>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm font-semibold text-zinc-700 mb-2">
                     Campaign Name <span className="text-red-500">*</span>
                   </label>
                   <Input
@@ -251,7 +231,7 @@ export default function WhatsAppCampaignsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm font-semibold text-zinc-700 mb-2">
                     Description (Optional)
                   </label>
                   <TextArea
@@ -264,7 +244,7 @@ export default function WhatsAppCampaignsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm font-semibold text-zinc-700 mb-2">
                     Template Name <span className="text-red-500">*</span>
                   </label>
                   <Input
@@ -276,12 +256,12 @@ export default function WhatsAppCampaignsPage() {
                     required
                     className="w-full"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-zinc-500 mt-1">
                     WhatsApp template name (must be approved by Meta)
                   </p>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm font-semibold text-zinc-700 mb-2">
                     Schedule Time (Optional)
                   </label>
                   <Input
@@ -291,7 +271,7 @@ export default function WhatsAppCampaignsPage() {
                     onChange={(e) => setFormData((prev) => ({ ...prev, scheduled_at: e.target.value }))}
                     className="w-full"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-zinc-500 mt-1">
                     Leave empty to save as a draft and send it with Run Now. Scheduled campaigns send automatically.
                   </p>
                 </div>
@@ -311,7 +291,7 @@ export default function WhatsAppCampaignsPage() {
                     setShowCreateModal(false);
                     setFormData({ name: "", description: "", template_name: "", scheduled_at: "" });
                   }}
-                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
+                  className="border-zinc-300 text-zinc-700 hover:bg-zinc-50"
                 >
                   Cancel
                 </Button>

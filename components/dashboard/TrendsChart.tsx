@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ChartBarIcon } from "@heroicons/react/24/outline";
+import { Card, EmptyState, Segmented } from "./ui";
 
 export type TimePeriod = "daily" | "weekly" | "monthly";
 
@@ -77,110 +78,59 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
   // For now, we'll use the data as-is and let the backend handle filtering
   const currentData = chartType === "sales" ? salesData : marketingData;
 
-  if (loading) {
-    return (
-      <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
-        </div>
-      </div>
-    );
-  }
-
+  const hasData = currentData.length > 0;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
-      {/* Header */}
-      <div className="p-6 border-b border-neutral-100">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-blue-50 rounded-xl p-2.5">
-              <ChartBarIcon className="w-6 h-6 text-blue-600" />
-            </div>
-            <div>
-              <h2 className="text-xl font-black text-neutral-900 tracking-tighter">
-                {chartType === "sales" ? "Sales Trends" : "Marketing Trends"}
-              </h2>
-              <p className="text-sm text-neutral-500 font-medium">Track your performance over time</p>
-            </div>
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-3">
-            {/* Chart Type Toggle */}
-            <div className="flex bg-neutral-100 rounded-lg p-1">
-              <button
-                onClick={() => setChartType("sales")}
-                className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
-                  chartType === "sales"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-neutral-600 hover:text-neutral-900"
-                }`}
-              >
-                Sales
-              </button>
-              <button
-                onClick={() => setChartType("marketing")}
-                className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
-                  chartType === "marketing"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-neutral-600 hover:text-neutral-900"
-                }`}
-              >
-                Marketing
-              </button>
-            </div>
-
-            {/* Time Period Toggle */}
-            <div className="flex bg-neutral-100 rounded-lg p-1">
-              <button
-                onClick={() => {
-                  setTimePeriod("daily");
-                  onPeriodChange?.("daily");
-                }}
-                className={`px-3 py-2 rounded-md text-xs font-semibold transition-all ${
-                  timePeriod === "daily"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-neutral-600 hover:text-neutral-900"
-                }`}
-              >
-                Daily
-              </button>
-              <button
-                onClick={() => {
-                  setTimePeriod("weekly");
-                  onPeriodChange?.("weekly");
-                }}
-                className={`px-3 py-2 rounded-md text-xs font-semibold transition-all ${
-                  timePeriod === "weekly"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-neutral-600 hover:text-neutral-900"
-                }`}
-              >
-                Weekly
-              </button>
-              <button
-                onClick={() => {
-                  setTimePeriod("monthly");
-                  onPeriodChange?.("monthly");
-                }}
-                className={`px-3 py-2 rounded-md text-xs font-semibold transition-all ${
-                  timePeriod === "monthly"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-neutral-600 hover:text-neutral-900"
-                }`}
-              >
-                Monthly
-              </button>
-            </div>
-          </div>
+    <Card className="overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-zinc-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-900">
+            {chartType === "sales" ? "Sales" : "Store traffic"}
+          </h2>
+          <p className="mt-0.5 text-sm text-zinc-500">
+            {chartType === "sales" ? "Revenue and orders over time" : "Visits, page views and conversions"}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            value={chartType}
+            onChange={setChartType}
+            options={[
+              { value: "sales", label: "Sales" },
+              { value: "marketing", label: "Traffic" },
+            ]}
+          />
+          <Segmented
+            value={timePeriod}
+            onChange={(p) => {
+              setTimePeriod(p);
+              onPeriodChange?.(p);
+            }}
+            options={[
+              { value: "daily", label: "Daily" },
+              { value: "weekly", label: "Weekly" },
+              { value: "monthly", label: "Monthly" },
+            ]}
+          />
         </div>
       </div>
 
+      {loading ? (
+        <div className="p-5">
+          <div className="h-[320px] animate-pulse rounded-lg bg-zinc-100" />
+        </div>
+      ) : !hasData ? (
+        <EmptyState
+          icon={ChartBarIcon}
+          title="No data for this period yet"
+          description="Once shoppers visit your store and place orders, your trends will show up here."
+          className="h-[352px]"
+        />
+      ) : (
+      <>
       {/* Chart */}
-      <div className="p-6">
-        <ResponsiveContainer width="100%" height={400}>
+      <div className="px-2 pb-4 pt-5 sm:px-4">
+        <ResponsiveContainer width="100%" height={320}>
           {chartType === "sales" ? (
             <AreaChart data={currentData}>
               <defs>
@@ -193,23 +143,29 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
                   <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+              <CartesianGrid vertical={false} stroke="#F4F4F5" />
               <XAxis
                 dataKey="date"
                 tickFormatter={(value) => formatDate(value, timePeriod)}
-                stroke="#6B7280"
+                stroke="#A1A1AA"
+                tickLine={false}
+                axisLine={false}
                 style={{ fontSize: "12px" }}
               />
               <YAxis
                 yAxisId="left"
-                stroke="#6B7280"
+                stroke="#A1A1AA"
+                tickLine={false}
+                axisLine={false}
                 style={{ fontSize: "12px" }}
                 tickFormatter={(value) => `$${value.toLocaleString()}`}
               />
               <YAxis
                 yAxisId="right"
                 orientation="right"
-                stroke="#6B7280"
+                stroke="#A1A1AA"
+                tickLine={false}
+                axisLine={false}
                 style={{ fontSize: "12px" }}
               />
               <Tooltip
@@ -228,7 +184,7 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
                   return [value.toLocaleString(), displayName === "orders" ? "Orders" : displayName];
                 }}
               />
-              <Legend />
+              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Area
                 yAxisId="left"
                 type="monotone"
@@ -252,15 +208,19 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
             </AreaChart>
           ) : (
             <LineChart data={currentData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+              <CartesianGrid vertical={false} stroke="#F4F4F5" />
               <XAxis
                 dataKey="date"
                 tickFormatter={(value) => formatDate(value, timePeriod)}
-                stroke="#6B7280"
+                stroke="#A1A1AA"
+                tickLine={false}
+                axisLine={false}
                 style={{ fontSize: "12px" }}
               />
               <YAxis
-                stroke="#6B7280"
+                stroke="#A1A1AA"
+                tickLine={false}
+                axisLine={false}
                 style={{ fontSize: "12px" }}
               />
               <Tooltip
@@ -279,13 +239,13 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
                   return [value.toLocaleString(), displayName === "visits" ? "Visits" : displayName === "pageViews" ? "Page Views" : "Conversions"];
                 }}
               />
-              <Legend />
+              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Line
                 type="monotone"
                 dataKey="visits"
                 stroke="#3B82F6"
                 strokeWidth={2}
-                dot={{ fill: "#3B82F6", r: 4 }}
+                dot={false}
                 name="Visits"
               />
               <Line
@@ -293,7 +253,7 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
                 dataKey="pageViews"
                 stroke="#8B5CF6"
                 strokeWidth={2}
-                dot={{ fill: "#8B5CF6", r: 4 }}
+                dot={false}
                 name="Page Views"
               />
               <Line
@@ -301,13 +261,15 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({
                 dataKey="conversions"
                 stroke="#10B981"
                 strokeWidth={2}
-                dot={{ fill: "#10B981", r: 4 }}
+                dot={false}
                 name="Conversions"
               />
             </LineChart>
           )}
         </ResponsiveContainer>
       </div>
-    </div>
+      </>
+      )}
+    </Card>
   );
 };

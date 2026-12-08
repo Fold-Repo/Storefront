@@ -28,7 +28,7 @@ const stepOptions: SessionStep[] = [
 ];
 
 const stepColors: Record<SessionStep, string> = {
-  WELCOME: "bg-gray-100 text-gray-800",
+  WELCOME: "bg-zinc-100 text-zinc-800",
   SELECT_STORE: "bg-blue-100 text-blue-800",
   SELECT_CATEGORY: "bg-blue-100 text-blue-800",
   SELECT_PRODUCT: "bg-blue-100 text-blue-800",
@@ -38,7 +38,7 @@ const stepColors: Record<SessionStep, string> = {
   COLLECT_ADDRESS: "bg-yellow-100 text-yellow-800",
   PAYMENT_LINK_SENT: "bg-orange-100 text-orange-800",
   CONFIRMED: "bg-green-100 text-green-800",
-  CLOSED: "bg-gray-100 text-gray-800",
+  CLOSED: "bg-zinc-100 text-zinc-800",
 };
 
 const paymentStatusColors: Record<PaymentStatus, string> = {
@@ -61,9 +61,9 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-xl border border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
       {/* Filters */}
-      <div className="p-4 sm:p-6 border-b border-gray-200 space-y-4">
+      <div className="p-4 sm:p-6 border-b border-zinc-200 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Input
             name="search"
@@ -101,41 +101,41 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
       {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-gray-50">
+          <thead className="bg-zinc-50">
             <tr>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider">
                 Customer
               </th>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider hidden sm:table-cell">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider hidden sm:table-cell">
                 Step
               </th>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider hidden lg:table-cell">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider hidden lg:table-cell">
                 Store
               </th>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider hidden md:table-cell">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider hidden md:table-cell">
                 Items
               </th>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider">
                 Total
               </th>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider hidden md:table-cell">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider hidden md:table-cell">
                 Payment
               </th>
-              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider hidden lg:table-cell">
+              <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-zinc-600 uppercase tracking-wider hidden lg:table-cell">
                 Updated
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white divide-y divide-zinc-200">
             {isLoading ? (
               <tr>
-                <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
+                <td colSpan={7} className="px-6 py-12 text-center text-zinc-500">
                   Loading...
                 </td>
               </tr>
             ) : sessions.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
+                <td colSpan={7} className="px-6 py-12 text-center text-zinc-500">
                   No conversations found
                 </td>
               </tr>
@@ -143,13 +143,13 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
               sessions.map((session) => (
                 <tr
                   key={session.session_id}
-                  className="hover:bg-gray-50 cursor-pointer"
+                  className="hover:bg-zinc-50 cursor-pointer"
                   onClick={() =>
                     router.push(`/dashboard/whatsapp/conversations?session=${session.session_id}`)
                   }
                 >
                   <td className="px-3 sm:px-6 py-4">
-                    <div className="text-sm font-medium text-gray-900">{session.from_phone}</div>
+                    <div className="text-sm font-medium text-zinc-900">{session.from_phone}</div>
                     <div className="sm:hidden mt-1">
                       <span className={`px-2 py-1 text-xs font-semibold rounded-full ${stepColors[session.step]}`}>
                         {session.step.replace(/_/g, " ")}
@@ -163,13 +163,13 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
                       {session.step.replace(/_/g, " ")}
                     </span>
                   </td>
-                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden lg:table-cell">
+                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-zinc-500 hidden lg:table-cell">
                     {session.store_name || "—"}
                   </td>
-                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 hidden md:table-cell">
+                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-zinc-900 hidden md:table-cell">
                     {session.cart_items_count || 0}
                   </td>
-                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm font-medium text-zinc-900">
                     {session.cart_total ? `£${session.cart_total.toFixed(2)}` : "—"}
                   </td>
                   <td className="px-3 sm:px-6 py-4 whitespace-nowrap hidden md:table-cell">
@@ -179,7 +179,7 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
                       {session.payment_status.replace(/_/g, " ")}
                     </span>
                   </td>
-                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden lg:table-cell">
+                  <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-zinc-500 hidden lg:table-cell">
                     {formatDate(session.updated_at)}
                   </td>
                 </tr>
@@ -191,8 +191,8 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
 
       {/* Pagination */}
       {pagination && pagination.pages > 1 && (
-        <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
-          <div className="text-sm text-gray-700">
+        <div className="px-6 py-4 border-t border-zinc-200 flex items-center justify-between">
+          <div className="text-sm text-zinc-700">
             Showing {((pagination.page - 1) * pagination.limit) + 1} to{" "}
             {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} results
           </div>
@@ -200,14 +200,14 @@ export const SessionsTable: React.FC<SessionsTableProps> = ({
             <button
               onClick={() => onFiltersChange({ ...filters, page: pagination.page - 1 })}
               disabled={pagination.page === 1}
-              className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 border border-zinc-300 rounded-lg disabled:opacity-50"
             >
               Previous
             </button>
             <button
               onClick={() => onFiltersChange({ ...filters, page: pagination.page + 1 })}
               disabled={pagination.page >= pagination.pages}
-              className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 border border-zinc-300 rounded-lg disabled:opacity-50"
             >
               Next
             </button>

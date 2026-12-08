@@ -2,19 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import { ecommerceApi } from "@/services/ecommerceApi";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui/form";
 import { useToast } from "@/hooks/useToast";
-import {
-    ArrowLeftIcon,
-    PhotoIcon,
-    InformationCircleIcon,
-    CurrencyDollarIcon,
-    ArchiveBoxIcon,
-    PlusIcon,
-} from "@heroicons/react/24/outline";
-import Link from "next/link";
+import { PhotoIcon } from "@heroicons/react/24/outline";
+import { PageHeader, Card, CardHeader, CardBody, DButton, DLinkButton, Field, inputClass } from "@/components/dashboard/ui";
 import { useRouter } from "next/navigation";
+
+const selectCls = `${inputClass} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22%23a1a1aa%22><path fill-rule=%22evenodd%22 d=%22M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z%22/></svg>')] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat pr-9`;
+
+const Money: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
+    <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">₦</span>
+        <input type="number" min="0" step="0.01" placeholder="0.00" {...props} className={`${inputClass} pl-7 tabular-nums`} />
+    </div>
+);
 
 export default function NewProductPage() {
     const router = useRouter();
@@ -132,207 +132,128 @@ export default function NewProductPage() {
         }
     };
 
+    const margin = (() => {
+        const cost = parseFloat(formData.single_dpp);
+        const price = parseFloat(formData.single_dsp);
+        if (!cost || !price) return null;
+        return Math.round(((price - cost) / price) * 100);
+    })();
+
     return (
-        <div className="max-w-5xl mx-auto pb-20">
-            <div className="flex items-center gap-4 mb-10">
-                <Link href="/dashboard/products text-neutral-400 hover:text-neutral-900 transition-colors">
-                    <ArrowLeftIcon className="w-6 h-6" />
-                </Link>
-                <div>
-                    <h1 className="text-3xl font-black text-neutral-900 tracking-tight">Add New Product</h1>
-                    <p className="text-sm text-neutral-400 font-medium">Create a new item in your store inventory.</p>
+        <form onSubmit={handleSubmit}>
+            <PageHeader
+                back={{ href: "/dashboard/products", label: "Products" }}
+                title="Add product"
+                description="Create a new item for your store and POS."
+                actions={
+                    <>
+                        <DLinkButton href="/dashboard/products" variant="secondary">
+                            Cancel
+                        </DLinkButton>
+                        <DButton type="submit" loading={loading}>
+                            Save product
+                        </DButton>
+                    </>
+                }
+            />
+
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+                <div className="space-y-6 lg:col-span-2">
+                    <Card>
+                        <CardHeader title="Details" />
+                        <CardBody className="space-y-4">
+                            <Field label="Product name" required>
+                                <input name="name" value={formData.name} onChange={handleChange} placeholder="e.g. Premium cotton T-shirt" className={inputClass} required />
+                            </Field>
+                            <Field label="Description">
+                                <textarea
+                                    name="product_description"
+                                    value={formData.product_description}
+                                    onChange={handleChange}
+                                    rows={5}
+                                    placeholder="Tell shoppers what makes this product great…"
+                                    className={`${inputClass} h-auto py-2`}
+                                />
+                            </Field>
+                        </CardBody>
+                    </Card>
+
+                    <Card>
+                        <CardHeader title="Pricing" />
+                        <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <Field label="Cost price">
+                                <Money name="single_dpp" value={formData.single_dpp} onChange={handleChange} />
+                            </Field>
+                            <Field label="Profit (%)">
+                                <input type="number" name="profit_percent" value={formData.profit_percent} onChange={handleChange} placeholder="25" className={`${inputClass} tabular-nums`} />
+                            </Field>
+                            <Field label="Selling price" hint={margin !== null ? `Margin ${margin}%` : undefined}>
+                                <Money name="single_dsp" value={formData.single_dsp} onChange={handleChange} />
+                            </Field>
+                        </CardBody>
+                    </Card>
+
+                    <Card>
+                        <CardHeader title="Media" />
+                        <CardBody>
+                            <div className="flex items-center gap-4 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 p-5">
+                                <PhotoIcon className="h-8 w-8 shrink-0 text-zinc-300" />
+                                <p className="text-sm text-zinc-500">Image upload isn&apos;t available on this form yet.</p>
+                            </div>
+                        </CardBody>
+                    </Card>
+                </div>
+
+                <div className="space-y-6">
+                    <Card>
+                        <CardHeader title="Organisation" />
+                        <CardBody className="space-y-4">
+                            <Field label="Category">
+                                <select name="category_id" value={formData.category_id} onChange={handleChange} className={selectCls}>
+                                    <option value="">No category</option>
+                                    {categories.map((cat, index) => (
+                                        <option key={cat.id || `cat-${index}`} value={cat.id}>
+                                            {cat.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                            <Field label="Brand">
+                                <select name="brand_id" value={formData.brand_id} onChange={handleChange} className={selectCls}>
+                                    <option value="">No brand</option>
+                                    {brands.map((brand, index) => (
+                                        <option key={brand.id || `brand-${index}`} value={brand.id}>
+                                            {brand.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                            <Field label="Unit">
+                                <select name="unit_id" value={formData.unit_id} onChange={handleChange} className={selectCls}>
+                                    <option value="">No unit</option>
+                                    {units.map((unit, index) => (
+                                        <option key={unit.id || `unit-${index}`} value={unit.id}>
+                                            {unit.actual_name} ({unit.short_name})
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        </CardBody>
+                    </Card>
+
+                    <Card>
+                        <CardHeader title="Inventory" />
+                        <CardBody className="space-y-4">
+                            <Field label="SKU" hint="Leave empty to generate one automatically.">
+                                <input name="sku" value={formData.sku} onChange={handleChange} placeholder="e.g. TSHIRT-001" className={`${inputClass} font-mono uppercase`} />
+                            </Field>
+                            <Field label="Low stock alert at" hint="We flag the product when stock drops to this number.">
+                                <input type="number" name="alert_quantity" value={formData.alert_quantity} onChange={handleChange} className={`${inputClass} tabular-nums`} />
+                            </Field>
+                        </CardBody>
+                    </Card>
                 </div>
             </div>
-
-            <form onSubmit={handleSubmit} className="space-y-10">
-                {/* General Information */}
-                <section className="bg-white p-10 rounded-[40px] border border-neutral-100 shadow-xl shadow-neutral-100/50 space-y-8">
-                    <div className="flex items-center gap-3 pb-6 border-b border-neutral-50">
-                        <div className="p-2.5 bg-blue-50 rounded-2xl">
-                            <InformationCircleIcon className="w-6 h-6 text-blue-600" />
-                        </div>
-                        <h2 className="text-xl font-black text-neutral-900 tracking-tight">General Information</h2>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Product Name*</label>
-                            <Input
-                                name="name"
-                                value={formData.name}
-                                onChange={handleChange}
-                                placeholder="e.g. Premium Cotton T-Shirt"
-                                className="rounded-2xl border-neutral-100 bg-neutral-50/30 py-4 font-bold text-neutral-900 focus:bg-white transition-all capitalize"
-                                required
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">SKU (Product ID)</label>
-                            <Input
-                                name="sku"
-                                value={formData.sku}
-                                onChange={handleChange}
-                                placeholder="Keep empty for auto-generation"
-                                className="rounded-2xl border-neutral-100 bg-neutral-50/30 py-4 font-mono font-bold text-neutral-500 focus:bg-white transition-all uppercase"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Category</label>
-                            <select
-                                name="category_id"
-                                value={formData.category_id}
-                                onChange={handleChange}
-                                className="w-full rounded-2xl border border-neutral-100 bg-neutral-50/30 p-4 font-bold text-neutral-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
-                            >
-                                <option value="">Select Category</option>
-                                {categories.map((cat, index) => (
-                                    <option key={cat.id || `cat-${index}`} value={cat.id}>{cat.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Brand</label>
-                            <select
-                                name="brand_id"
-                                value={formData.brand_id}
-                                onChange={handleChange}
-                                className="w-full rounded-2xl border border-neutral-100 bg-neutral-50/30 p-4 font-bold text-neutral-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
-                            >
-                                <option value="">Select Brand</option>
-                                {brands.map((brand, index) => (
-                                    <option key={brand.id || `brand-${index}`} value={brand.id}>{brand.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Unit</label>
-                            <select
-                                name="unit_id"
-                                value={formData.unit_id}
-                                onChange={handleChange}
-                                className="w-full rounded-2xl border border-neutral-100 bg-neutral-50/30 p-4 font-bold text-neutral-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
-                            >
-                                <option value="">Select Unit</option>
-                                {units.map((unit, index) => (
-                                    <option key={unit.id || `unit-${index}`} value={unit.id}>{unit.actual_name} ({unit.short_name})</option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="space-y-3 pt-4">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Description</label>
-                        <textarea
-                            name="product_description"
-                            value={formData.product_description}
-                            onChange={handleChange}
-                            placeholder="Tell your customers more about this product..."
-                            className="w-full rounded-3xl border border-neutral-100 bg-neutral-50/30 p-6 font-medium text-neutral-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all min-h-[160px]"
-                        />
-                    </div>
-                </section>
-
-                {/* Pricing & Stock */}
-                <section className="bg-white p-10 rounded-[40px] border border-neutral-100 shadow-xl shadow-neutral-100/50 space-y-8">
-                    <div className="flex items-center gap-3 pb-6 border-b border-neutral-50">
-                        <div className="p-2.5 bg-emerald-50 rounded-2xl">
-                            <CurrencyDollarIcon className="w-6 h-6 text-emerald-600" />
-                        </div>
-                        <h2 className="text-xl font-black text-neutral-900 tracking-tight">Pricing & Stock</h2>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Cost Price (Purchase)</label>
-                            <div className="relative">
-                                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-neutral-400 tracking-tighter">₦</span>
-                                <Input
-                                    type="number"
-                                    name="single_dpp"
-                                    value={formData.single_dpp}
-                                    onChange={handleChange}
-                                    placeholder="0.00"
-                                    className="rounded-2xl border-neutral-100 bg-neutral-50/30 py-4 pl-10 font-black text-neutral-900"
-                                />
-                            </div>
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Profit (%)</label>
-                            <Input
-                                type="number"
-                                name="profit_percent"
-                                value={formData.profit_percent}
-                                onChange={handleChange}
-                                placeholder="25"
-                                className="rounded-2xl border-neutral-100 bg-neutral-50/30 py-4 font-black text-neutral-900"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Selling Price</label>
-                            <div className="relative">
-                                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-neutral-400 tracking-tighter">₦</span>
-                                <Input
-                                    type="number"
-                                    name="single_dsp"
-                                    value={formData.single_dsp}
-                                    onChange={handleChange}
-                                    placeholder="0.00"
-                                    className="rounded-2xl border-neutral-100 bg-neutral-50/30 py-4 pl-10 font-black text-neutral-900"
-                                />
-                            </div>
-                        </div>
-                        <div className="space-y-3">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400 ml-1">Stock Alert Quantity</label>
-                            <Input
-                                type="number"
-                                name="alert_quantity"
-                                value={formData.alert_quantity}
-                                onChange={handleChange}
-                                className="rounded-2xl border-neutral-100 bg-neutral-50/30 py-4 font-black text-neutral-900"
-                            />
-                        </div>
-                    </div>
-                </section>
-
-                {/* Media */}
-                <section className="bg-white p-10 rounded-[40px] border border-neutral-100 shadow-xl shadow-neutral-100/50 space-y-8">
-                    <div className="flex items-center gap-3 pb-6 border-b border-neutral-50">
-                        <div className="p-2.5 bg-purple-50 rounded-2xl">
-                            <PhotoIcon className="w-6 h-6 text-purple-600" />
-                        </div>
-                        <h2 className="text-xl font-black text-neutral-900 tracking-tight">Product Media</h2>
-                    </div>
-
-                    <div className="border-2 border-dashed border-neutral-100 rounded-[32px] p-20 flex flex-col items-center justify-center gap-4 bg-neutral-50/30 group hover:bg-neutral-50 hover:border-blue-200 transition-all cursor-pointer">
-                        <div className="p-5 bg-white rounded-3xl shadow-sm group-hover:scale-110 transition-transform">
-                            <PhotoIcon className="w-12 h-12 text-neutral-300 group-hover:text-blue-500" />
-                        </div>
-                        <div className="text-center">
-                            <p className="font-black text-neutral-900 tracking-tight">Drop your product image here</p>
-                            <p className="text-xs text-neutral-400 font-medium mt-1">PNG, JPG or WEBP up to 5MB</p>
-                        </div>
-                        <Button type="button" variant="light" className="bg-white border-neutral-100 text-neutral-600 px-8 rounded-2xl h-11 mt-2 font-bold group-hover:bg-blue-600 group-hover:text-white group-hover:border-transparent transition-all">
-                            Browse Files
-                        </Button>
-                    </div>
-                </section>
-
-                {/* Submit */}
-                <div className="flex items-center justify-end gap-6 pt-10 border-t border-neutral-100">
-                    <Link href="/dashboard/products">
-                        <Button type="button" variant="light" className="px-10 h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-neutral-400 hover:text-neutral-900 transition-colors">
-                            Cancel
-                        </Button>
-                    </Link>
-                    <Button
-                        type="submit"
-                        loading={loading}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-12 h-14 rounded-2xl font-black uppercase tracking-widest text-xs shadow-2xl shadow-blue-200/50"
-                    >
-                        Save Product
-                    </Button>
-                </div>
-            </form>
-        </div>
+        </form>
     );
 }
