@@ -37,7 +37,7 @@ export default function UnitsPage() {
         if (!actualName || !shortName) return;
         try {
             setSaving(true);
-            await ecommerceApi.createUnit({ actual_name: actualName, short_name: shortName, allow_decimal: 0 });
+            await ecommerceApi.createUnit({ name: actualName, short_name: shortName || actualName });
             showSuccess("Unit created");
             setActualName("");
             setShortName("");
@@ -85,7 +85,7 @@ export default function UnitsPage() {
                             <TBody>
                                 {units.map((item: any, index: number) => (
                                     <TR key={item.id ?? `row-${index}`}>
-                                        <TD className="font-medium text-zinc-900">{item.actual_name}</TD>
+                                        <TD className="font-medium text-zinc-900">{item.name ?? item.actual_name}</TD>
                                         <TD><Badge>{item.short_name}</Badge></TD>
                                     </TR>
                                 ))}

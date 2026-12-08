@@ -91,6 +91,7 @@ export const getBreadcrumbs = (pathname: string): Crumb[] => {
     for (const part of parts.slice(1)) {
         href += "/" + part;
         const label =
+            (/^\d+$/.test(part) && crumbs[crumbs.length - 1]?.label === "Products" ? "Edit product" : "") ||
             SEGMENT_LABELS[part] ||
             decodeURIComponent(part)
                 .replace(/[-_]/g, " ")

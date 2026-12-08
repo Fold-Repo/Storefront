@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from "react";
 import { ecommerceApi } from "@/services/ecommerceApi";
 import { useToast } from "@/hooks/useToast";
-import { PlusIcon, ArrowPathIcon, TrashIcon, ArchiveBoxIcon, CloudArrowUpIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, ArrowPathIcon, TrashIcon, ArchiveBoxIcon, CloudArrowUpIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
     PageHeader,
     Card,
@@ -33,6 +35,7 @@ export default function ProductsPage() {
     const [search, setSearch] = useState("");
     const [stockFilter, setStockFilter] = useState<StockFilter>("all");
     const { showError, showSuccess } = useToast();
+    const router = useRouter();
 
     const fetchProducts = async () => {
         try {
@@ -68,11 +71,28 @@ export default function ProductsPage() {
         return { label: "In stock", tone: "green", key: "in" };
     };
 
+    // The list endpoint returns flat rows (product_id, category_name, min_price, image_url…);
+    // older shapes (id, category.name, productPrice, images[]) are still accepted.
+    const rows = products.map((p) => ({
+        raw: p,
+        id: p.product_id ?? p.id,
+        name: p.name,
+        sku: p.sku,
+        type: p.product_type ?? p.productType ?? "Simple",
+        category: p.category_name ?? p.category?.name ?? null,
+        image: p.image_url ?? p.images?.[0]?.url ?? p.images?.[0]?.image_url ?? null,
+        minPrice: Number(p.min_price ?? p.productPrice ?? p.product_price ?? 0),
+        maxPrice: Number(p.max_price ?? p.productPrice ?? p.product_price ?? 0),
+        stock: Number(p.quantity_limit ?? p.stock?.quantity ?? 0),
+        alert: p.stock_alert ?? p.stock?.alert_level ?? 10,
+        status: p.status,
+    }));
+
     const q = search.trim().toLowerCase();
-    const filtered = products.filter((p) => {
-        if (stockFilter !== "all" && getStockStatus(p.quantity_limit || 0, p.stock_alert).key !== stockFilter) return false;
+    const filtered = rows.filter((p) => {
+        if (stockFilter !== "all" && getStockStatus(p.stock, p.alert).key !== stockFilter) return false;
         if (!q) return true;
-        return [p.name, p.sku, p.category?.name].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+        return [p.name, p.sku, p.category].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
     });
 
     return (
@@ -155,46 +175,67 @@ export default function ProductsPage() {
                         <THead columns={["Product", "Category", { label: "Price", align: "right" }, "Stock", "SKU", { label: "", align: "right" }]} />
                         <TBody>
                             {filtered.map((product) => {
-                                const stock = getStockStatus(product.quantity_limit || 0, product.stock_alert);
+                                const stock = getStockStatus(product.stock, product.alert);
+                                const href = `/dashboard/products/${product.id}`;
                                 return (
-                                    <TR key={product.id}>
+                                    <TR key={product.id} className="cursor-pointer" onClick={() => router.push(href)}>
                                         <TD>
                                             <div className="flex items-center gap-3">
                                                 <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                                                    {product.images?.[0]?.url ? (
+                                                    {product.image ? (
                                                         // eslint-disable-next-line @next/next/no-img-element
-                                                        <img src={product.images[0].url} alt="" className="h-full w-full object-cover" />
+                                                        <img src={product.image} alt="" className="h-full w-full object-cover" />
                                                     ) : (
                                                         <ArchiveBoxIcon className="h-5 w-5 text-zinc-300" />
                                                     )}
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <p className="truncate font-medium text-zinc-900">{product.name}</p>
-                                                    <p className="text-xs text-zinc-500">{product.productType || "Simple"}</p>
+                                                    <Link href={href} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-zinc-900 hover:text-blue-600">
+                                                        {product.name}
+                                                    </Link>
+                                                    <p className="text-xs text-zinc-500">
+                                                        {product.type}
+                                                        {product.status === "Inactive" && " · Hidden"}
+                                                    </p>
                                                 </div>
                                             </div>
                                         </TD>
-                                        <TD className="text-zinc-600">{product.category?.name || <span className="text-zinc-400">Uncategorised</span>}</TD>
-                                        <TD align="right" className="whitespace-nowrap">
-                                            <p className="font-medium tabular-nums text-zinc-900">{formatMoney(product.productPrice)}</p>
-                                            {product.productCost ? <p className="text-xs tabular-nums text-zinc-400">Cost {formatMoney(product.productCost)}</p> : null}
+                                        <TD className="text-zinc-600">{product.category || <span className="text-zinc-400">Uncategorised</span>}</TD>
+                                        <TD align="right" className="whitespace-nowrap font-medium tabular-nums text-zinc-900">
+                                            {product.minPrice !== product.maxPrice
+                                                ? `${formatMoney(product.minPrice)} – ${formatMoney(product.maxPrice)}`
+                                                : formatMoney(product.minPrice)}
                                         </TD>
                                         <TD>
                                             <div className="flex items-center gap-2">
-                                                <span className="tabular-nums text-zinc-700">{product.quantity_limit || 0}</span>
+                                                <span className="tabular-nums text-zinc-700">{product.stock}</span>
                                                 <Badge tone={stock.tone}>{stock.label}</Badge>
                                             </div>
                                         </TD>
                                         <TD className="font-mono text-xs text-zinc-500">{product.sku || "—"}</TD>
                                         <TD align="right">
-                                            <button
-                                                onClick={() => handleDelete(product.id)}
-                                                className="rounded-lg p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-                                                aria-label={`Delete ${product.name}`}
-                                                title="Delete"
-                                            >
-                                                <TrashIcon className="h-4 w-4" />
-                                            </button>
+                                            <div className="flex justify-end gap-1">
+                                                <Link
+                                                    href={href}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                                    aria-label={`Edit ${product.name}`}
+                                                    title="Edit"
+                                                >
+                                                    <PencilSquareIcon className="h-4 w-4" />
+                                                </Link>
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleDelete(product.id);
+                                                    }}
+                                                    className="rounded-lg p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                                                    aria-label={`Delete ${product.name}`}
+                                                    title="Delete"
+                                                >
+                                                    <TrashIcon className="h-4 w-4" />
+                                                </button>
+                                            </div>
                                         </TD>
                                     </TR>
                                 );
@@ -204,7 +245,7 @@ export default function ProductsPage() {
                 )}
                 {!loading && filtered.length > 0 && (
                     <div className="border-t border-zinc-100 px-4 py-3 text-sm text-zinc-500">
-                        Showing {filtered.length} of {products.length} products
+                        Showing {filtered.length} of {rows.length} products
                     </div>
                 )}
             </Card>

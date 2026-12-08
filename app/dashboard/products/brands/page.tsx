@@ -37,7 +37,7 @@ export default function BrandsPage() {
         if (!name) return;
         try {
             setSaving(true);
-            await ecommerceApi.createBrand({ name, description });
+            await ecommerceApi.createBrand({ name, short_name: description.trim() || name.slice(0, 10) });
             showSuccess("Brand created");
             setName("");
             setDescription("");
@@ -62,8 +62,8 @@ export default function BrandsPage() {
                                 <Field label="Name" required>
                                     <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nike" className={inputClass} />
                                 </Field>
-                                <Field label="Description">
-                                    <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" rows={3} className={`${inputClass} h-auto py-2`} />
+                                <Field label="Short name" hint="Shown where space is tight. Defaults to the name.">
+                                    <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. NK" className={inputClass} />
                                 </Field>
                                 <DButton type="submit" loading={saving} icon={PlusIcon} className="w-full">
                                     Create brand
@@ -81,12 +81,12 @@ export default function BrandsPage() {
                         <EmptyState icon={BriefcaseIcon} title="No brands yet" description="Create your first brand with the form." />
                     ) : (
                         <Table>
-                            <THead columns={["Name", "Description"]} />
+                            <THead columns={["Name", "Short name"]} />
                             <TBody>
                                 {brands.map((item: any, index: number) => (
                                     <TR key={item.id ?? `row-${index}`}>
                                         <TD className="font-medium text-zinc-900">{item.name}</TD>
-                                        <TD className="max-w-xs truncate text-zinc-500">{item.description || "—"}</TD>
+                                        <TD><Badge>{item.short_name || "—"}</Badge></TD>
                                     </TR>
                                 ))}
                             </TBody>
