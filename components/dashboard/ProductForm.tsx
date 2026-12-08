@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { ecommerceApi, UploadedImage } from "@/services/ecommerceApi";
-import { Card, CardHeader, CardBody, DButton, DLinkButton, Field, PageHeader, Segmented, inputClass } from "./ui";
+import { Card, CardHeader, CardBody, DButton, DLinkButton, Field, PageHeader, Segmented, inputClass, useBusinessCurrency } from "./ui";
+import { currencyInfo } from "@/lib/currency";
 import { ImageUploader } from "./ImageUploader";
 
 /* ------------------------------------------------------------------ */
@@ -120,12 +121,19 @@ export const formValuesToPayload = (v: ProductFormValues, { isVariation = false 
 
 const selectCls = `${inputClass} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22%23a1a1aa%22><path fill-rule=%22evenodd%22 d=%22M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z%22/></svg>')] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat pr-9`;
 
-const Money: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
-    <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">₦</span>
-        <input type="number" min="0" step="0.01" placeholder="0.00" {...props} className={`${inputClass} pl-7 tabular-nums`} />
-    </div>
-);
+/** A price input prefixed with the merchant's currency symbol (none until they choose a currency). */
+const Money: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => {
+    const symbol = currencyInfo(useBusinessCurrency())?.symbol || "";
+    const padding = symbol.length > 1 ? "pl-11" : symbol ? "pl-7" : "";
+    return (
+        <div className="relative">
+            {symbol && (
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">{symbol}</span>
+            )}
+            <input type="number" min="0" step="0.01" placeholder="0.00" {...props} className={`${inputClass} ${padding} tabular-nums`} />
+        </div>
+    );
+};
 
 const MissingOption: React.FC<{ what: string; href: string }> = ({ what, href }) => (
     <span>

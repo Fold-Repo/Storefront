@@ -43,7 +43,7 @@ import {
   Mono,
   statusTone,
   humanize,
-  formatMoney,
+  useFormatMoney,
 } from "@/components/dashboard/ui";
 import { ecommerceApi, DashboardSummary, SalesSummary } from "@/services/ecommerceApi";
 import { useWhatsAppOverview } from "@/hooks/useWhatsApp";
@@ -80,6 +80,7 @@ interface AttentionItem {
 }
 
 export const DashboardPage = () => {
+  const formatMoney = useFormatMoney();
   const router = useRouter();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { showSuccess, showError } = useToast();

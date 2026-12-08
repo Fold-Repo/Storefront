@@ -10,6 +10,7 @@ import {
     GlobeAltIcon,
     ChatBubbleLeftRightIcon,
     BellIcon,
+    BuildingStorefrontIcon,
 } from "@heroicons/react/24/outline";
 import {
     HomeIcon as HomeSolid,
@@ -19,6 +20,7 @@ import {
     GlobeAltIcon as GlobeAltSolid,
     ChatBubbleLeftRightIcon as ChatSolid,
     BellIcon as BellSolid,
+    BuildingStorefrontIcon as BusinessSolid,
 } from "@heroicons/react/24/solid";
 
 export interface NavItem {
@@ -57,7 +59,10 @@ export const NAV_GROUPS: NavGroup[] = [
     },
     {
         label: "Settings",
-        items: [{ href: "/dashboard/settings/notifications", label: "Notifications", icon: BellIcon, activeIcon: BellSolid }],
+        items: [
+            { href: "/dashboard/settings/business", label: "Business", icon: BuildingStorefrontIcon, activeIcon: BusinessSolid },
+            { href: "/dashboard/settings/notifications", label: "Notifications", icon: BellIcon, activeIcon: BellSolid },
+        ],
     },
 ];
 
@@ -81,6 +86,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     connect: "Connect",
     settings: "Settings",
     notifications: "Notifications",
+    business: "Business",
     domains: "Domains",
     components: "Components",
 };

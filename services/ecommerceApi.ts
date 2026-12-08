@@ -88,6 +88,12 @@ export const ecommerceApi = {
         return response.data?.data;
     },
 
+    /** Sets the currency the merchant's business trades in (owners only). */
+    updateBusinessCurrency: async (currency: string) => {
+        const response = await apiClient.put("/users/profile", { currency });
+        return response.data?.data;
+    },
+
     // Products
     getProducts: async (params?: PaginationParams) => {
         const response = await apiClient.get(ENDPOINT.PRODUCTS, { params });

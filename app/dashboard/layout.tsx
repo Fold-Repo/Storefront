@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/dashboard/Sidebar";
 import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { TopNav } from "@/components/dashboard/TopNav";
 import { CommandPalette } from "@/components/dashboard/CommandPalette";
+import { CurrencyPrompt } from "@/components/dashboard/CurrencyPicker";
 import { dashboardSans, dashboardMono } from "@/components/dashboard/fonts";
 
 const COLLAPSE_KEY = "dashboard_sidebar_collapsed";
@@ -44,7 +45,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 <TopNav onMenuClick={() => setMobileMenuOpen(true)} />
                 <main className="flex-1 overflow-y-auto">
-                    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+                    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+                        <CurrencyPrompt />
+                        {children}
+                    </div>
                 </main>
             </div>
         </div>

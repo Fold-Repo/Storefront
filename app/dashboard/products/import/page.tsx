@@ -5,10 +5,11 @@ import { ecommerceApi } from "@/services/ecommerceApi";
 import { parseCSV, mapCSVToProduct } from "@/utils/csv";
 import { useToast } from "@/hooks/useToast";
 import { CloudArrowUpIcon, DocumentChartBarIcon, CheckCircleIcon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
-import { PageHeader, Card, CardHeader, CardBody, DButton, DLinkButton, Table, THead, TBody, TR, TD, EmptyState, formatMoney } from "@/components/dashboard/ui";
+import { PageHeader, Card, CardHeader, CardBody, DButton, DLinkButton, Table, THead, TBody, TR, TD, EmptyState, useFormatMoney } from "@/components/dashboard/ui";
 import { ProductsTabs, CatalogLayout } from "@/components/dashboard/ProductsTabs";
 
 export default function BulkImportPage() {
+    const formatMoney = useFormatMoney();
     const { showError, showSuccess } = useToast();
     const [previewData, setPreviewData] = useState<any[]>([]);
     const [importing, setImporting] = useState(false);

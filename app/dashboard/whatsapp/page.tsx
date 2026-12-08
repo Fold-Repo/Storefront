@@ -19,7 +19,7 @@ import {
     THead,
     TR,
     btnClass,
-    formatMoney,
+    useFormatMoney,
     formatDate,
     humanize,
     statusTone,
@@ -47,6 +47,7 @@ const PAYMENT_LABEL: Record<string, string> = { unpaid: "Unpaid", awaiting_payme
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
 
 export default function WhatsAppOverviewPage() {
+    const formatMoney = useFormatMoney();
     const { user } = useAuth();
     const businessId = user?.business_id || 0;
     const { data: overview, isLoading, error } = useWhatsAppOverview(businessId);

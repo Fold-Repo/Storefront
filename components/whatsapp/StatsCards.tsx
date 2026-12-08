@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useFormatMoney } from "@/components/dashboard/ui";
 import {
   ChatBubbleLeftRightIcon,
   ShoppingBagIcon,
@@ -18,12 +19,7 @@ interface StatsCardsProps {
 }
 
 export const StatsCards: React.FC<StatsCardsProps> = ({ stats }) => {
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: "GBP",
-    }).format(amount);
-  };
+  const formatCurrency = useFormatMoney();
 
   const cards = [
     {

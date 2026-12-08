@@ -9,10 +9,12 @@
  * one accent (#2563EB), Inter, JetBrains Mono for ids and SKUs, pill status badges.
  */
 
-import React from "react";
+import React, { useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { useAuth } from "@/contexts/AuthContext";
+import { businessCurrencyOf, formatMoneyIn } from "@/lib/currency";
 
 type ClassValue = string | false | null | undefined;
 export const cx = (...c: ClassValue[]) => c.filter(Boolean).join(" ");
@@ -504,8 +506,14 @@ export const SectionTitle: React.FC<{ title: React.ReactNode; action?: React.Rea
 /* Formatters                                                          */
 /* ------------------------------------------------------------------ */
 
-const ngn = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" });
-export const formatMoney = (v: unknown) => ngn.format(Number(v) || 0);
+/** The logged-in merchant's currency (chosen at sign-up), or null if they haven't chosen one. */
+export const useBusinessCurrency = () => businessCurrencyOf(useAuth().user);
+
+/** Formats amounts in the merchant's own currency. */
+export const useFormatMoney = () => {
+    const currency = useBusinessCurrency();
+    return useCallback((v: unknown) => formatMoneyIn(currency, v), [currency]);
+};
 
 /** "Today, 14:22", "Yesterday, 17:40" or "3 Dec, 09:10". */
 export const formatRelativeDay = (v: unknown) => {

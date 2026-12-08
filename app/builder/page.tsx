@@ -8,6 +8,7 @@ import type { LegacySite } from "@/builder/migrate/legacy";
 import { apiErrorMessage, merchantApi } from "@/builder/merchantApi";
 import type { StorefrontSummary } from "@/builder/types";
 import { useAuth } from "@/contexts/AuthContext";
+import { BUSINESS_CURRENCIES, businessCurrencyOf } from "@/lib/currency";
 
 export default function BuilderHome() {
   const { isAuthenticated, user, loading: authLoading } = useAuth();
@@ -17,7 +18,10 @@ export default function BuilderHome() {
   const [storefronts, setStorefronts] = useState<StorefrontSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [handle, setHandle] = useState("");
-  const [currency, setCurrency] = useState("GBP");
+  const businessCurrency = businessCurrencyOf(user);
+  // New stores trade in the currency the merchant chose at sign-up unless they pick another.
+  const [chosenCurrency, setCurrency] = useState<string | null>(null);
+  const currency = chosenCurrency || businessCurrency || "GBP";
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -173,10 +177,11 @@ export default function BuilderHome() {
         <label className="block text-sm">
           <span className="mb-1 block text-gray-600">Currency</span>
           <select value={currency} onChange={e => setCurrency(e.target.value)} className="w-full rounded border px-3 py-2">
-            <option value="GBP">GBP (£)</option>
-            <option value="NGN">NGN (₦)</option>
-            <option value="USD">USD ($)</option>
-            <option value="EUR">EUR (€)</option>
+            {BUSINESS_CURRENCIES.map(c => (
+              <option key={c.code} value={c.code}>
+                {c.code} ({c.symbol})
+              </option>
+            ))}
           </select>
         </label>
         <button

@@ -22,7 +22,7 @@ import {
     Mono,
     statusTone,
     humanize,
-    formatMoney,
+    useFormatMoney,
     formatRelativeDay,
 } from "@/components/dashboard/ui";
 import { useToast } from "@/hooks/useToast";
@@ -64,6 +64,7 @@ const toCsv = (rows: SaleRow[]) => {
 };
 
 export default function OrdersPage() {
+    const formatMoney = useFormatMoney();
     const { showError } = useToast();
     const [sales, setSales] = useState<SaleRow[]>([]);
     const [loading, setLoading] = useState(true);

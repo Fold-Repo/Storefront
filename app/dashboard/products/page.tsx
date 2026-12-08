@@ -24,7 +24,7 @@ import {
     Segmented,
     StatCard,
     Mono,
-    formatMoney,
+    useFormatMoney,
 } from "@/components/dashboard/ui";
 import { ProductsTabs } from "@/components/dashboard/ProductsTabs";
 
@@ -39,6 +39,7 @@ const stockState = (quantity: number, alertLimit: number): { label: string; tone
 };
 
 export default function ProductsPage() {
+    const formatMoney = useFormatMoney();
     const [products, setProducts] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
