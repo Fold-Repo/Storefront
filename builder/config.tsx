@@ -13,6 +13,7 @@ import { ProductGrid, type ProductGridProps } from "./components/ProductGrid";
 import { RichText, type RichTextProps } from "./components/RichText";
 import { AnnouncementBar, type AnnouncementBarProps } from "./components/AnnouncementBar";
 import { CallToAction, type CallToActionProps } from "./components/CallToAction";
+import { ContactForm, type ContactFormProps } from "./components/ContactForm";
 import { CategoryGrid, type CategoryGridProps } from "./components/CategoryGrid";
 import { Faq, type FaqProps } from "./components/Faq";
 import { FEATURE_ICON_OPTIONS, Features, type FeaturesProps } from "./components/Features";
@@ -41,6 +42,7 @@ type Components = {
   Faq: FaqProps;
   Gallery: GalleryProps;
   CallToAction: CallToActionProps;
+  ContactForm: ContactFormProps;
   Spacer: SpacerProps;
 };
 
@@ -171,7 +173,7 @@ export const builderConfig: Config<Components, RootProps> = {
   categories: {
     banners: { title: "Hero & banners", components: ["Hero", "AnnouncementBar", "CallToAction"] },
     commerce: { title: "Products", components: ["ProductGrid", "CategoryGrid"] },
-    content: { title: "Content", components: ["ImageWithText", "RichText", "Features", "Testimonials", "Faq", "Gallery"] },
+    content: { title: "Content", components: ["ImageWithText", "RichText", "Features", "Testimonials", "Faq", "Gallery", "ContactForm"] },
     layout: { title: "Layout", components: ["Spacer"] },
   },
 
@@ -549,6 +551,28 @@ export const builderConfig: Config<Components, RootProps> = {
       },
       resolveFields: (data, { fields }) => ({ ...fields, imageUrl: { ...imageField("Background image"), visible: data.props.style === "image" } }),
       render: props => <CallToAction {...props} />,
+    },
+
+    ContactForm: {
+      label: "Contact form",
+      fields: {
+        heading: { type: "text", label: "Heading" },
+        text: { type: "textarea", label: "Text" },
+        showPhone: { type: "radio", label: "Phone number", options: [{ label: "Ask for it", value: true }, { label: "Don't ask", value: false }] },
+        buttonLabel: { type: "text", label: "Button text" },
+        successMessage: { type: "textarea", label: "Message after sending" },
+      },
+      defaultProps: {
+        heading: "Get in touch",
+        text: "Questions about an order or a product? Send us a message and we'll reply by email.",
+        showPhone: false,
+        buttonLabel: "Send message",
+        successMessage: "Thanks, your message has been sent. We'll get back to you soon.",
+      },
+      // Only the section's own props: Puck's `puck` prop holds functions, which can't cross into a client component.
+      render: ({ heading, text, showPhone, buttonLabel, successMessage }) => (
+        <ContactForm heading={heading} text={text} showPhone={showPhone} buttonLabel={buttonLabel} successMessage={successMessage} />
+      ),
     },
 
     Spacer: {

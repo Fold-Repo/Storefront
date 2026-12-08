@@ -147,6 +147,30 @@ describe("convertLegacySite", () => {
     assert.ok(!JSON.stringify(built.navigation).includes("/faq"));
   });
 
+  test("carries a contact form over as a working ContactForm and drops newsletter forms", () => {
+    const html = `
+<section data-page="contact">
+  <div><h1>Contact us</h1><p>We reply within a day.</p>
+    <form action="https://formspree.io/x"><input name="name"><input type="email" name="email"><input type="tel" name="phone"><textarea name="message"></textarea><button>Send</button></form>
+  </div>
+  <div data-block-type="newsletter"><h2>Join our list</h2><p>Offers by email.</p><form><input type="email" name="email"><button>Join</button></form></div>
+</section>`;
+    const sections = convertPageHtml(html, parse, { home: false });
+    assert.deepEqual(sections.map(s => s.type), ["ContactForm", "CallToAction"]);
+    assert.equal(sections[0].props.heading, "Contact us");
+    assert.equal(sections[0].props.text, "We reply within a day.");
+    assert.equal(sections[0].props.showPhone, true);
+    assert.ok(!JSON.stringify(sections).includes("formspree"));
+
+    const { template, pages } = convertLegacySite({ ...site, pages: { ...site.pages, contact: { html } } }, parse, categories);
+    assert.ok(pages.some(p => p.path === "/contact"));
+    const ctx = { storeName: "Bloom", categories: categories.map(c => ({ ...c, image: null })), productImages: [] };
+    const built = buildTemplate(template, ctx, Object.fromEntries(template.categorySlots.map(s => [s.id, s.id])));
+    assert.deepEqual(built.issues, []);
+    const contact = built.pages.find(p => p.path === "/contact");
+    assert.equal(contact?.document.content[0].type, "ContactForm");
+  });
+
   test("brief for an AI redesign comes from the old site's own words", () => {
     const brief = legacyBrief(site, parse);
     assert.match(brief, /Hand-tied bouquets/);

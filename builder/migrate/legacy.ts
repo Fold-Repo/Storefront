@@ -7,7 +7,8 @@
  * links and https images are kept, the layout becomes v2 sections, and
  * product/category placeholders (or baked-in dummy products) become live
  * product and category grids. Product, cart, checkout and account pages are
- * not converted: v2 stores have those built in.
+ * not converted: v2 stores have those built in. A contact form (a form with a
+ * message box) becomes a working ContactForm section; other forms are dropped.
  *
  * The result is a store template that goes through the same mapping and
  * registry check as templates and AI designs, and is saved as drafts.
@@ -210,10 +211,40 @@ function faqItems(el: Element): { question: string; answer: string }[] {
 const REVIEW_HEADING = /testimonial|review|what (our |my )?(customers|clients|people|shoppers) (say|think|love)/i;
 const BUILT_IN = /\b(cart|checkout|account|auth|login|register|order-history|order-summary|payment|profile|empty-state|search)\b/;
 
+const CONTACT_MARK = "data-legacy-contact-form";
+
+/**
+ * Marks contact forms (a form with a message box, unlike a newsletter sign-up)
+ * so they survive the removal of forms and become a ContactForm section.
+ */
+function markContactForms(body: Element) {
+  body.querySelectorAll("form").forEach(form => {
+    if (!form.querySelector("textarea")) return;
+    const fields = Array.from(form.querySelectorAll("input")).map(i => `${i.type} ${i.name} ${i.id} ${i.placeholder}`.toLowerCase());
+    const mark = form.ownerDocument.createElement("div");
+    mark.setAttribute(CONTACT_MARK, fields.some(f => /\btel\b|phone|mobile/.test(f)) ? "phone" : "");
+    form.replaceWith(mark);
+  });
+}
+
 function convertBlock(el: Element, html: string, isFirst: boolean, isHome: boolean): TemplateSection | null {
   const h = hint(el);
   const title = heading(el);
   if (BUILT_IN.test(h)) return null;
+
+  const contact = el.matches(`[${CONTACT_MARK}]`) ? el : el.querySelector(`[${CONTACT_MARK}]`);
+  if (contact) {
+    return {
+      type: "ContactForm",
+      props: {
+        heading: title || "Get in touch",
+        text: paragraphs(el, 2).join(" ").slice(0, 600) || "Send us a message and we'll reply by email.",
+        showPhone: contact.getAttribute(CONTACT_MARK) === "phone",
+        buttonLabel: "Send message",
+        successMessage: "Thanks, your message has been sent. We'll get back to you soon.",
+      },
+    };
+  }
 
   if (/product/.test(h) || /\{\{\s*(products|featuredProducts)\s*\}\}/.test(html) || el.querySelectorAll("[class*='product']").length >= 3) {
     return { type: "ProductGrid", props: { title: title || "Featured products", source: "all", category: "", sort: "newest", limit: 8, columns: 4, layout: "grid", picked: [] } };
@@ -284,6 +315,7 @@ function convertBlock(el: Element, html: string, isFirst: boolean, isHome: boole
 export function convertPageHtml(html: string, parse: (html: string) => Document, options: { home?: boolean } = {}): TemplateSection[] {
   const doc = parse(html);
   const body = doc.body;
+  markContactForms(body);
   body.querySelectorAll(SKIP_TAGS).forEach(el => el.remove());
   const sections: TemplateSection[] = [];
   blocksOf(body).forEach((block, i) => {
