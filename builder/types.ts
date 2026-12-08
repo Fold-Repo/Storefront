@@ -324,7 +324,11 @@ export interface StorefrontSummary {
   };
   /** Shopper accounts are available. Older APIs omit it. */
   accounts?: boolean;
+  /** How shoppers sign in: an emailed one-time code, a password, or either. Older APIs omit it (password). */
+  signIn?: SignInMethod;
 }
+
+export type SignInMethod = "code" | "password" | "both";
 
 /** An address in a shopper's address book. */
 export interface SavedAddress extends Address {
@@ -341,6 +345,8 @@ export interface ShopperAccount {
   phone: string | null;
   addresses: SavedAddress[];
   createdAt: string | null;
+  /** False for accounts made by code sign-in that never set a password. */
+  hasPassword?: boolean;
 }
 
 export interface ShopperOrderSummary {

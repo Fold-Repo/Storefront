@@ -5,7 +5,7 @@ import { formatPrice } from "../catalogApi";
 import { DEFAULT_DELIVERY } from "../commerce/defaults";
 import { COUNTRY_CODES, countryName } from "../commerce/countries";
 import { apiErrorMessage, merchantApi } from "../merchantApi";
-import type { DeliveryMethod, DiscountCode, StorefrontSummary, TaxSettings } from "../types";
+import type { DeliveryMethod, DiscountCode, SignInMethod, StorefrontSummary, TaxSettings } from "../types";
 import { button, card, fieldInput, primaryButton } from "./AdminShell";
 import { WhatsAppReceipts } from "./WhatsAppReceiptsAdmin";
 import { useAuth } from "@/contexts/AuthContext";
@@ -62,7 +62,72 @@ export function CheckoutSettingsAdmin({
       <DeliveryAndTax storefront={storefront} onSaved={onSaved} />
       <Discounts storefront={storefront} />
       <WhatsAppReceipts storefront={storefront} onSaved={onSaved} />
+      {storefront.accounts ? <CustomerSignIn storefront={storefront} onSaved={onSaved} /> : null}
     </div>
+  );
+}
+
+const SIGN_IN_OPTIONS: { id: SignInMethod; label: string; hint: string }[] = [
+  {
+    id: "code",
+    label: "Email code (recommended)",
+    hint: "Shoppers get a one-time code and link by email. No passwords to forget or reset; the first sign-in creates the account.",
+  },
+  { id: "both", label: "Email code or password", hint: "Shoppers choose. Good when you already have customers with passwords." },
+  { id: "password", label: "Password only", hint: "Shoppers create an account with a password and reset it by email." },
+];
+
+/** How shoppers sign in to their account on this store. */
+function CustomerSignIn({ storefront, onSaved }: { storefront: StorefrontSummary; onSaved: (s: StorefrontSummary) => void }) {
+  const [method, setMethod] = useState<SignInMethod>(storefront.signIn ?? "both");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const { token } = useAuth();
+  const name = useId();
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setMessage(null);
+    try {
+      const saved = await merchantApi.saveSignInMethod(storefront.id, method);
+      await merchantApi.refreshLiveStore(storefront.id, token);
+      onSaved(saved);
+      setMessage({ ok: true, text: "Saved. Your store's account page uses this now." });
+    } catch (err) {
+      setMessage({ ok: false, text: apiErrorMessage(err, "Could not save") });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className={card}>
+      <h2 className="mb-1 text-lg font-semibold">Customer sign-in</h2>
+      <p className="mb-4 text-sm text-gray-600">How shoppers sign in to see their orders and saved addresses.</p>
+      <fieldset className="space-y-3">
+        <legend className="sr-only">Sign-in method</legend>
+        {SIGN_IN_OPTIONS.map(o => (
+          <label key={o.id} className="flex items-start gap-3 text-sm">
+            <input type="radio" name={name} className="mt-1" checked={method === o.id} onChange={() => setMethod(o.id)} />
+            <span>
+              <span className="block font-medium">{o.label}</span>
+              <span className="block text-gray-500">{o.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="mt-4 flex items-center gap-3">
+        <button type="submit" className={primaryButton} disabled={saving || method === (storefront.signIn ?? "both")}>
+          {saving ? "Saving…" : "Save"}
+        </button>
+        {message ? (
+          <span role="status" className={`text-sm ${message.ok ? "text-green-700" : "text-red-700"}`}>
+            {message.text}
+          </span>
+        ) : null}
+      </div>
+    </form>
   );
 }
 

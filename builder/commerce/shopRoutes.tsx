@@ -126,7 +126,15 @@ export async function renderShopPage(
       return frame(<OrderView order={order} storeName={storefront.name} storefrontKey={key} payment={payment} />);
     }
     case "account":
-      return frame(<AccountPage storefrontKey={key} storeName={storefront.name} next={first(searchParams.next)} />);
+      return frame(
+        <AccountPage
+          storefrontKey={key}
+          storeName={storefront.name}
+          next={first(searchParams.next)}
+          signInMethod={storefront.signIn ?? "password"}
+          linkToken={first(searchParams.signin)}
+        />,
+      );
     case "account-reset":
       return frame(<ResetPasswordPage storefrontKey={key} token={first(searchParams.token)} />);
   }

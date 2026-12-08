@@ -7,6 +7,7 @@ import { isAxiosError } from "axios";
 import apiClient from "@/lib/apiClient";
 import type {
   AiCredits,
+  SignInMethod,
   AdminCategory,
   AdminProduct,
   AdminProductInput,
@@ -114,6 +115,11 @@ export const merchantApi = {
     if (input.deliveryMethods) body.delivery_methods = input.deliveryMethods;
     if (input.tax !== undefined) body.tax = input.tax ?? { rate: 0 };
     return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, body)).data.data;
+  },
+
+  /** How shoppers sign in to the store: emailed code, password, or either. */
+  async saveSignInMethod(storefrontId: number, signIn: SignInMethod) {
+    return (await apiClient.patch<Envelope<StorefrontSummary>>(`/storefronts/${storefrontId}`, { sign_in: signIn })).data.data;
   },
 
   async saveWhatsAppSettings(storefrontId: number, whatsapp: WhatsAppSettings) {

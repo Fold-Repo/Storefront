@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { formatPrice } from "../../catalogApi";
-import type { SavedAddress, ShopperAccount, ShopperOrderSummary } from "../../types";
+import type { SavedAddress, ShopperAccount, ShopperOrderSummary, SignInMethod } from "../../types";
 import { countryName, countryOptions } from "../countries";
 import { safeNext, shopperApi, useShopper } from "../shopperApi";
 
@@ -83,14 +83,211 @@ const formValues = (e: FormEvent<HTMLFormElement>) => {
 
 type Session = { token: string; customer: ShopperAccount };
 
-function SignInPanel({
+/** Email → one-time code. The first sign-in creates the account; no password needed. */
+function CodeSignIn({
   storefrontKey,
   storeName,
   onSession,
+  onUsePassword,
 }: {
   storefrontKey: string;
   storeName: string;
   onSession: (s: Session) => void;
+  /** Shown when the store also allows passwords. */
+  onUsePassword?: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
+  const action = useAction();
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait(w => w - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  const send = (to: string) =>
+    action.run(async () => {
+      const { resendAfterSeconds } = await shopperApi.requestCode(storefrontKey, to);
+      setSentTo(to);
+      setWait(resendAfterSeconds);
+    });
+
+  const verify = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const code = formValues(e)("code").replace(/\s+/g, "");
+    void action.run(async () => onSession(await shopperApi.verifyCode(storefrontKey, { email: sentTo ?? "", code })));
+  };
+
+  return (
+    <div className="mx-auto max-w-md px-6 py-12">
+      <h1 className="mb-2 text-3xl font-bold">{sentTo ? "Check your email" : "Your account"}</h1>
+      <p className="mb-6 text-sm" style={muted}>
+        {sentTo
+          ? `We sent a 6-digit code to ${sentTo}. Enter it below, or tap the link in the email. It works for 10 minutes.`
+          : `Sign in to ${storeName} to see your orders and check out faster. We'll email you a code, so there's no password to remember. New here? This creates your account.`}
+      </p>
+      {sentTo ? (
+        <form key="code" onSubmit={verify} className="space-y-4">
+          <Field label="Sign-in code">
+            <input
+              name="code"
+              required
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="\s*\d{3}\s?\d{3}\s*"
+              maxLength={8}
+              placeholder="123456"
+              className={`${inputClass} text-center font-mono text-2xl tracking-[0.4em]`}
+              style={fieldStyle}
+            />
+          </Field>
+          {action.error ? <Notice tone="error">{action.error}</Notice> : null}
+          <SubmitButton busy={action.busy} busyText="Checking…">
+            Sign in
+          </SubmitButton>
+          <p className="flex flex-wrap justify-between gap-2 text-sm">
+            <button
+              type="button"
+              className="underline disabled:no-underline disabled:opacity-60"
+              disabled={wait > 0 || action.busy}
+              onClick={() => void send(sentTo)}
+            >
+              {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
+            </button>
+            <button type="button" className="underline" onClick={() => setSentTo(null)}>
+              Use a different email
+            </button>
+          </p>
+        </form>
+      ) : (
+        <form
+          key="email"
+          onSubmit={e => {
+            e.preventDefault();
+            void send(email.trim());
+          }}
+          className="space-y-4"
+        >
+          <Field label="Email">
+            <input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              maxLength={254}
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              className={inputClass}
+              style={fieldStyle}
+            />
+          </Field>
+          {action.error ? <Notice tone="error">{action.error}</Notice> : null}
+          <SubmitButton busy={action.busy} busyText="Sending…">
+            Email me a sign-in code
+          </SubmitButton>
+        </form>
+      )}
+      {onUsePassword && !sentTo ? (
+        <p className="mt-4 text-center text-sm">
+          <button type="button" className="underline" onClick={onUsePassword}>
+            Sign in with a password instead
+          </button>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Signs in from the one-click link in the code email (/account?signin=…). */
+function LinkSignIn({
+  storefrontKey,
+  token,
+  onSession,
+  onFailed,
+}: {
+  storefrontKey: string;
+  token: string;
+  onSession: (s: Session) => void;
+  onFailed: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    // The token works once: take it out of the address bar and history.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("signin");
+    window.history.replaceState(null, "", url.toString());
+    shopperApi.verifyCode(storefrontKey, { token }).then(onSession, e => setError(message(e, "This sign-in link didn't work")));
+  }, [storefrontKey, token, onSession]);
+
+  return (
+    <div className="mx-auto max-w-md px-6 py-12">
+      {error ? (
+        <>
+          <h1 className="mb-3 text-2xl font-bold">That link didn&apos;t work</h1>
+          <Notice tone="error">{error}</Notice>
+          <button type="button" className="mt-6 w-full py-3 font-semibold" style={primaryButton} onClick={onFailed}>
+            Get a new code
+          </button>
+        </>
+      ) : (
+        <p style={muted}>Signing you in…</p>
+      )}
+    </div>
+  );
+}
+
+function SignInPanel({
+  storefrontKey,
+  storeName,
+  onSession,
+  method = "password",
+  linkToken,
+}: {
+  storefrontKey: string;
+  storeName: string;
+  onSession: (s: Session) => void;
+  method?: SignInMethod;
+  linkToken?: string;
+}) {
+  const [usePassword, setUsePassword] = useState(method === "password");
+  const [link, setLink] = useState(method !== "password" ? linkToken : undefined);
+  if (link) return <LinkSignIn storefrontKey={storefrontKey} token={link} onSession={onSession} onFailed={() => setLink(undefined)} />;
+  if (!usePassword) {
+    return (
+      <CodeSignIn
+        storefrontKey={storefrontKey}
+        storeName={storeName}
+        onSession={onSession}
+        onUsePassword={method === "both" ? () => setUsePassword(true) : undefined}
+      />
+    );
+  }
+  return (
+    <PasswordSignIn
+      storefrontKey={storefrontKey}
+      storeName={storeName}
+      onSession={onSession}
+      onUseCode={method === "both" ? () => setUsePassword(false) : undefined}
+    />
+  );
+}
+
+function PasswordSignIn({
+  storefrontKey,
+  storeName,
+  onSession,
+  onUseCode,
+}: {
+  storefrontKey: string;
+  storeName: string;
+  onSession: (s: Session) => void;
+  onUseCode?: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const action = useAction();
@@ -194,6 +391,13 @@ function SignInPanel({
           </button>
         ) : null}
       </p>
+      {onUseCode ? (
+        <p className="mt-2 text-center text-sm">
+          <button type="button" className="underline" onClick={onUseCode}>
+            Email me a sign-in code instead
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -260,7 +464,7 @@ function OrdersSection({ storefrontKey, token }: { storefrontKey: string; token:
       {!orders && !error ? <p style={muted}>Loading orders…</p> : null}
       {orders && !orders.length ? (
         <p style={muted}>
-          No orders yet. Orders you place while signed in show here.{" "}
+          No orders yet. Orders placed with your email show here.{" "}
           <a href="/products" className="underline">
             Start shopping
           </a>
@@ -518,17 +722,20 @@ function DetailsSection({
   storefrontKey,
   token,
   account,
+  method,
   onAccount,
   onSession,
 }: {
   storefrontKey: string;
   token: string;
   account: ShopperAccount;
+  method: SignInMethod;
   onAccount: (a: ShopperAccount) => void;
   onSession: (s: Session) => void;
 }) {
   const profile = useAction();
   const password = useAction();
+  const noPassword = account.hasPassword === false;
 
   const saveProfile = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -551,12 +758,14 @@ function DetailsSection({
     void password.run(async () => {
       onSession(
         await shopperApi.changePassword(storefrontKey, token, {
-          currentPassword: get("current"),
+          ...(noPassword ? {} : { currentPassword: get("current") }),
           newPassword: get("next"),
         }),
       );
       form.reset();
-      return "Password changed. You've been signed out on your other devices.";
+      return noPassword
+        ? "Password set. You can now sign in with it or with a code."
+        : "Password changed. You've been signed out on your other devices.";
     });
   };
 
@@ -597,42 +806,62 @@ function DetailsSection({
           {profile.busy ? "Saving…" : "Save details"}
         </button>
       </form>
-      <form onSubmit={changePassword} className="space-y-3">
-        <h2 className="text-xl font-semibold">Password</h2>
-        <Field label="Current password">
-          <input
-            name="current"
-            type="password"
-            required
-            autoComplete="current-password"
-            maxLength={128}
-            className={inputClass}
-            style={fieldStyle}
-          />
-        </Field>
-        <Field label="New password" hint="At least 8 characters.">
-          <input
-            name="next"
-            type="password"
-            required
-            minLength={8}
-            maxLength={128}
-            autoComplete="new-password"
-            className={inputClass}
-            style={fieldStyle}
-          />
-        </Field>
-        {password.error ? <Notice tone="error">{password.error}</Notice> : null}
-        {password.done ? <Notice tone="ok">{password.done}</Notice> : null}
-        <button type="submit" disabled={password.busy} className="px-4 py-2 font-semibold disabled:opacity-50" style={primaryButton}>
-          {password.busy ? "Saving…" : "Change password"}
-        </button>
-      </form>
+      {method === "code" ? null : (
+        <form onSubmit={changePassword} className="space-y-3">
+          <h2 className="text-xl font-semibold">Password</h2>
+          {noPassword ? (
+            <p className="text-sm" style={muted}>
+              You sign in with emailed codes. Add a password if you&apos;d like to use one too.
+            </p>
+          ) : (
+            <Field label="Current password">
+              <input
+                name="current"
+                type="password"
+                required
+                autoComplete="current-password"
+                maxLength={128}
+                className={inputClass}
+                style={fieldStyle}
+              />
+            </Field>
+          )}
+          <Field label={noPassword ? "Password" : "New password"} hint="At least 8 characters.">
+            <input
+              name="next"
+              type="password"
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              className={inputClass}
+              style={fieldStyle}
+            />
+          </Field>
+          {password.error ? <Notice tone="error">{password.error}</Notice> : null}
+          {password.done ? <Notice tone="ok">{password.done}</Notice> : null}
+          <button type="submit" disabled={password.busy} className="px-4 py-2 font-semibold disabled:opacity-50" style={primaryButton}>
+            {password.busy ? "Saving…" : noPassword ? "Set password" : "Change password"}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
 
-function SessionSection({ storefrontKey, token, signOut }: { storefrontKey: string; token: string; signOut: () => void }) {
+function SessionSection({
+  storefrontKey,
+  token,
+  signOut,
+  account,
+}: {
+  storefrontKey: string;
+  token: string;
+  signOut: () => void;
+  account: ShopperAccount;
+}) {
+  // Code accounts have no password: typing the email confirms.
+  const byEmail = account.hasPassword === false;
   const everywhere = useAction();
   const removal = useAction();
 
@@ -640,7 +869,7 @@ function SessionSection({ storefrontKey, token, signOut }: { storefrontKey: stri
     e.preventDefault();
     const get = formValues(e);
     void removal.run(async () => {
-      await shopperApi.deleteAccount(storefrontKey, token, get("password"));
+      await shopperApi.deleteAccount(storefrontKey, token, byEmail ? { email: get("email").trim() } : { password: get("password") });
       signOut();
     });
   };
@@ -676,17 +905,23 @@ function SessionSection({ storefrontKey, token, signOut }: { storefrontKey: stri
             This deletes your sign-in, saved addresses and order history list. The store keeps the orders you placed, as it needs them for
             its records.
           </p>
-          <Field label="Your password">
-            <input
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              maxLength={128}
-              className={inputClass}
-              style={fieldStyle}
-            />
-          </Field>
+          {byEmail ? (
+            <Field label="Type your email to confirm">
+              <input name="email" type="email" required autoComplete="off" maxLength={254} className={inputClass} style={fieldStyle} />
+            </Field>
+          ) : (
+            <Field label="Your password">
+              <input
+                name="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                maxLength={128}
+                className={inputClass}
+                style={fieldStyle}
+              />
+            </Field>
+          )}
           {removal.error ? <Notice tone="error">{removal.error}</Notice> : null}
           <button
             type="submit"
@@ -703,8 +938,29 @@ function SessionSection({ storefrontKey, token, signOut }: { storefrontKey: stri
 }
 
 /** /account: sign in / create an account, or the shopper's orders, addresses and details. */
-export function AccountPage({ storefrontKey, storeName, next }: { storefrontKey: string; storeName: string; next?: string }) {
+export function AccountPage({
+  storefrontKey,
+  storeName,
+  next,
+  signInMethod = "password",
+  linkToken,
+}: {
+  storefrontKey: string;
+  storeName: string;
+  next?: string;
+  /** From the store (older APIs omit it: passwords). */
+  signInMethod?: SignInMethod;
+  /** ?signin=… from the code email's one-click link. */
+  linkToken?: string;
+}) {
   const { state, signIn, signOut, setAccount } = useShopper(storefrontKey);
+  const onSession = useCallback(
+    (session: Session) => {
+      signIn(session);
+      if (next) window.location.assign(safeNext(next));
+    },
+    [signIn, next],
+  );
 
   if (state.status === "loading") {
     return (
@@ -718,10 +974,9 @@ export function AccountPage({ storefrontKey, storeName, next }: { storefrontKey:
       <SignInPanel
         storefrontKey={storefrontKey}
         storeName={storeName}
-        onSession={session => {
-          signIn(session);
-          if (next) window.location.assign(safeNext(next));
-        }}
+        method={signInMethod}
+        linkToken={linkToken}
+        onSession={onSession}
       />
     );
   }
@@ -740,8 +995,15 @@ export function AccountPage({ storefrontKey, storeName, next }: { storefrontKey:
         account={account}
         save={async addresses => setAccount(await shopperApi.saveAddresses(storefrontKey, token, addresses))}
       />
-      <DetailsSection storefrontKey={storefrontKey} token={token} account={account} onAccount={setAccount} onSession={signIn} />
-      <SessionSection storefrontKey={storefrontKey} token={token} signOut={signOut} />
+      <DetailsSection
+        storefrontKey={storefrontKey}
+        token={token}
+        account={account}
+        method={signInMethod}
+        onAccount={setAccount}
+        onSession={signIn}
+      />
+      <SessionSection storefrontKey={storefrontKey} token={token} signOut={signOut} account={account} />
     </div>
   );
 }

@@ -72,7 +72,7 @@ export const shopperApi = {
       token,
       body: input,
     }),
-  changePassword: (key: string, token: string, input: { currentPassword: string; newPassword: string }) =>
+  changePassword: (key: string, token: string, input: { currentPassword?: string; newPassword: string }) =>
     send<Session>("POST", publicUrl(key, "/account/password"), {
       token,
       body: input,
@@ -94,10 +94,19 @@ export const shopperApi = {
     send<Session>("POST", publicUrl(key, "/account/password-reset/confirm"), {
       body: { token, password },
     }),
-  deleteAccount: (key: string, token: string, password: string) =>
+  /** Emails a one-time sign-in code and link (same answer whether or not the email has an account). */
+  requestCode: (key: string, email: string) =>
+    send<{ sent: true; resendAfterSeconds: number }>("POST", publicUrl(key, "/account/code"), {
+      body: { email, returnOrigin: window.location.origin },
+    }),
+  /** Signs in with the emailed code, or with the token from the email's link. */
+  verifyCode: (key: string, input: { email: string; code: string } | { token: string }) =>
+    send<Session>("POST", publicUrl(key, "/account/code/verify"), { body: input }),
+  /** Password accounts confirm with the password; code accounts by typing their email. */
+  deleteAccount: (key: string, token: string, confirm: { password: string } | { email: string }) =>
     send<{ deleted: true }>("DELETE", publicUrl(key, "/account"), {
       token,
-      body: { password },
+      body: confirm,
     }),
 };
 
